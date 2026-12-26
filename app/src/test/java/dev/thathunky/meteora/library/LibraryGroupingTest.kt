@@ -123,6 +123,15 @@ class LibraryGroupingTest {
     private fun build(songs: List<DownloadEntry>, q: DownloadsQuery, collections: List<DownloadCollection> = emptyList(), c: LibraryCollation = en) =
         DownloadsLibrary.build(songs, collections, q, c, now, zone)
 
+    @Test fun recentlyPlayedFirstThenTheRest() {
+        val v = DownloadsLibrary.build(
+            listOf(song("a", "A"), song("b", "B"), song("c", "C")), emptyList(),
+            DownloadsQuery(sort = LibrarySort.Played), en, now, zone, mapOf("b" to ago(1), "c" to now),
+        )
+        assertEquals(listOf("c", "b", "a"), v.rows.filterIsInstance<DownloadRow.Song>().map { it.e.videoId })
+        assertEquals(listOf(Label.Today, Label.Yesterday, Label.NotPlayed), v.rows.filterIsInstance<DownloadRow.Header>().map { it.label })
+    }
+
     private fun DownloadsView.describe(): List<String> = rows.map {
         when (it) {
             is DownloadRow.Header -> "[" + ((it.label as? Label.Letter)?.letter ?: it.label.id) + "]"

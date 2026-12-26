@@ -10,6 +10,8 @@ import dev.thathunky.meteora.data.PlaybackRouter
 import dev.thathunky.meteora.data.PlaybackTarget
 import androidx.media3.common.util.UnstableApi
 import dev.thathunky.meteora.domain.PlaybackState
+import dev.thathunky.meteora.playback.ListeningStore
+import dev.thathunky.meteora.playback.SleepTimer
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -23,7 +25,23 @@ import kotlinx.coroutines.launch
 
 @UnstableApi
 @HiltViewModel
-class PlayerViewModel @Inject constructor(private val player: PlaybackRouter) : ViewModel() {
+class PlayerViewModel @Inject constructor(
+    private val player: PlaybackRouter,
+    val sleep: SleepTimer,
+    listening: ListeningStore,
+) : ViewModel() {
+    /** Seconds a jump back or forward moves. */
+    val seekStep: StateFlow<Int> = listening.seekStep
+
+    /** Phone only, like [audioSessionId] and [clearQueue]. */
+    fun setSpeed(speed: Float) = player.local.setSpeed(speed)
+    val audioSessionId: Int get() = player.local.audioSessionId
+
+    /** Never on the PC: what empties its queue is a fault of YTMDesktop (docs/api-notes.md). */
+    fun clearQueue() {
+        if (player.isPhone) player.local.stop()
+    }
+
 
     val state: StateFlow<PlaybackState?> = player.state
     val connection: StateFlow<ConnectionState> = player.connection

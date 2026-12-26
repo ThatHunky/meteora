@@ -41,6 +41,9 @@ class ShellViewModel @Inject constructor(
 
     val ytmSignedIn: StateFlow<Boolean> = ytmAuth.signedIn.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** Playback stopped by the owner's own "Wi-Fi only" rule: the shell says so. */
+    val stoppedForData = router.errors.map { it is dev.thathunky.meteora.playback.WifiOnlyException }
+
     fun signOutYtm() {
         viewModelScope.launch { ytmAuth.signOut() }
     }

@@ -49,6 +49,11 @@ class LibraryActions @Inject constructor(
         version++
     }
 
+    /** Another change of the account that YouTube refused: the same message. */
+    fun fail() {
+        _failed.tryEmit(Failure.Refused)
+    }
+
     // One at a time, so on and off reach YouTube in the order they were tapped.
     private val inOrder = Mutex()
 

@@ -166,7 +166,9 @@ fun PlaybackSettingsScreen(vm: ShellViewModel, onBack: () -> Unit, bottomPadding
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         VideoQualitySection()
+        dev.thathunky.meteora.ui.settings.MobileDataSettings()
         dev.thathunky.meteora.ui.downloads.DownloadsSettingsSection()
+        SettingsGroupTitle(stringResource(R.string.listening_title))
         // The page's own switch row: a ListItem added its own 16 dp inset on top of the page's,
         // and its Material switch ignored the look.
         dev.thathunky.meteora.ui.settings.SettingsSwitchRow(
@@ -174,6 +176,7 @@ fun PlaybackSettingsScreen(vm: ShellViewModel, onBack: () -> Unit, bottomPadding
             supporting = stringResource(R.string.autoplay_note),
         )
         dev.thathunky.meteora.ui.settings.LrcLibSetting()
+        dev.thathunky.meteora.ui.settings.ListeningSettings()
     }
 }
 

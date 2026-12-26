@@ -55,6 +55,11 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
@@ -185,6 +190,8 @@ fun PlayerHost(
     onOpenArtist: (browseId: String) -> Unit,
     onRadio: (videoId: String) -> Unit,
     onSaveToPlaylist: (videoIds: List<String>, title: String) -> Unit,
+    onRelated: (videoId: String, title: String) -> Unit,
+    onCredits: (videoId: String, title: String) -> Unit,
     modifier: Modifier = Modifier,
     vm: PlayerViewModel = hiltViewModel(),
 ) {
@@ -202,7 +209,7 @@ fun PlayerHost(
             if (isExpanded) {
                 FullPlayer(
                     s, connection, vm, onCollapse = { onExpandedChange(false) },
-                    links = TrackLinks(onOpenAlbum, onOpenArtist, onRadio, onSaveToPlaylist),
+                    links = TrackLinks(onOpenAlbum, onOpenArtist, onRadio, onSaveToPlaylist, onRelated, onCredits),
                     scope = this@SharedTransitionLayout, anim = this,
                 )
             } else {
@@ -335,6 +342,8 @@ private class TrackLinks(
     val openArtist: (String) -> Unit,
     val radio: (String) -> Unit,
     val saveToPlaylist: (videoIds: List<String>, title: String) -> Unit,
+    val related: (videoId: String, title: String) -> Unit,
+    val credits: (videoId: String, title: String) -> Unit,
 )
 
 /** "Playing on …" with the PC / phone menu, centred in the width the top row leaves it. */
@@ -406,6 +415,9 @@ private fun FullPlayer(
     // Saveable, so the queue and the lyrics stay open through a rotation.
     var showQueue by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showLyrics by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showTimer by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showSpeed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val sleep by vm.sleep.state.collectAsStateWithLifecycle()
 
     PredictiveBackHandler { events ->
         try {
@@ -468,7 +480,12 @@ private fun FullPlayer(
                     },
                     RowAction(weight = 1f, minWidth = 120.dp) { TargetChip(connection, vm) },
                     // As wide as the arrow, so the chip is centred on the screen.
-                    RowAction(compactable = false) { Spacer(Modifier.size(48.dp)) },
+                    RowAction(compactable = false) {
+                        // Only while it runs; it is set from the menu.
+                        val left = sleepText(sleep)
+                        if (left == null) Spacer(Modifier.size(48.dp))
+                        else MIconButton(Icons.Outlined.Bedtime, stringResource(R.string.sleep_timer) + ", " + left, onClick = { showTimer = true })
+                    },
                 ),
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 arrangement = Arrangement.Start,
@@ -626,7 +643,7 @@ private fun FullPlayer(
                             onClick = { showQueue = true }, text = stringResource(R.string.queue),
                         )
                     },
-                    RowAction(compactable = false) { TrackMenu(track, links) },
+                    RowAction(compactable = false) { TrackMenu(s, track, links, vm, phone = connection == ConnectionState.Local, onTimer = { showTimer = true }, onSpeed = { showSpeed = true }) },
                 ),
                 Modifier.fillMaxWidth(),
                 arrangement = Arrangement.SpaceBetween,
@@ -672,10 +689,12 @@ private fun FullPlayer(
         FullscreenVideo(s, vm)
     }
 
+    if (showTimer) SleepTimerSheet(vm, onDismiss = { showTimer = false })
+    if (showSpeed) SpeedSheet(s.speed, vm::setSpeed, onDismiss = { showSpeed = false })
     if (showLyrics) LyricsScreen(s, vm, onClose = { showLyrics = false })
     if (showQueue) {
         val name = stringResource(R.string.queue)
-        QueueSheet(s, vm, onDismiss = { showQueue = false }, onSave = { ids ->
+        QueueSheet(s, vm, onDismiss = { showQueue = false }, onClear = if (connection == ConnectionState.Local) ({ showQueue = false; vm.clearQueue() }) else null, onSave = { ids ->
             showQueue = false
             links.saveToPlaylist(ids, name)
         })
@@ -684,8 +703,18 @@ private fun FullPlayer(
 
 /** Start radio, Share, Go to album, Go to artist. The last two only when the track carries the id. */
 @Composable
-private fun TrackMenu(track: Track, links: TrackLinks) {
+private fun TrackMenu(
+    s: PlaybackState,
+    track: Track,
+    links: TrackLinks,
+    vm: PlayerViewModel,
+    phone: Boolean,
+    onTimer: () -> Unit,
+    onSpeed: () -> Unit,
+) {
     val context = LocalContext.current
+    val sleep by vm.sleep.state.collectAsStateWithLifecycle()
+    val equalizer = rememberEqualizer(vm)
     var open by remember { mutableStateOf(false) }
     Box {
         MIconButton(Icons.Outlined.MoreVert, stringResource(R.string.action_more), onClick = { open = true })
@@ -720,6 +749,34 @@ private fun TrackMenu(track: Track, links: TrackLinks) {
                     text = { Text(stringResource(R.string.action_go_artist)) },
                     leadingIcon = { Icon(Icons.Outlined.Person, null) },
                     onClick = { open = false; links.openArtist(id) },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_related)) },
+                leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null) },
+                onClick = { open = false; links.related(track.videoId, track.title) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_credits)) },
+                leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                onClick = { open = false; links.credits(track.videoId, track.title) },
+            )
+            DropdownMenuItem(
+                text = { Text(listOfNotNull(stringResource(R.string.sleep_timer), sleepText(sleep)).joinToString(" · ")) },
+                leadingIcon = { Icon(Icons.Outlined.Bedtime, null) },
+                onClick = { open = false; onTimer() },
+            )
+            // The PC's own speed and sound are not reachable from here.
+            if (phone) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.speed) + if (s.speed == 1f) "" else " · " + speedText(s.speed)) },
+                    leadingIcon = { Icon(Icons.Outlined.Speed, null) },
+                    onClick = { open = false; onSpeed() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.equalizer)) },
+                    leadingIcon = { Icon(Icons.Outlined.Equalizer, null) },
+                    onClick = { open = false; equalizer() },
                 )
             }
             dev.thathunky.meteora.ui.filter.HideArtistMenuItem(track.artist, track.artistChannelId) { open = false }
@@ -808,8 +865,9 @@ private fun SeekBar(s: PlaybackState, vm: PlayerViewModel) {
     // For TalkBack: the position as a value it can set and step, and ±10 s actions.
     val seekLabel = stringResource(R.string.seek_bar)
     val seekState = stringResource(R.string.seek_state, formatTime(shownSeconds.toDouble()), formatTime(duration))
-    val back10 = stringResource(R.string.action_rewind)
-    val forward10 = stringResource(R.string.action_forward)
+    val step by vm.seekStep.collectAsStateWithLifecycle()
+    val back = stringResource(R.string.seek_back, step)
+    val forward = stringResource(R.string.seek_forward, step)
 
     Column(Modifier.fillMaxWidth()) {
         Box(
@@ -827,8 +885,8 @@ private fun SeekBar(s: PlaybackState, vm: PlayerViewModel) {
                         progressBarRangeInfo = ProgressBarRangeInfo(at, 0f..duration.toFloat())
                         setProgress { v -> vm.seekTo(v.toDouble().coerceIn(0.0, duration)); true }
                         customActions = listOf(
-                            CustomAccessibilityAction(back10) { vm.seekTo((at - 10.0).coerceIn(0.0, duration)); true },
-                            CustomAccessibilityAction(forward10) { vm.seekTo((at + 10.0).coerceIn(0.0, duration)); true },
+                            CustomAccessibilityAction(back) { vm.seekTo((at - step.toDouble()).coerceIn(0.0, duration)); true },
+                            CustomAccessibilityAction(forward) { vm.seekTo((at + step.toDouble()).coerceIn(0.0, duration)); true },
                         )
                     }
                 }

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Replay10
@@ -103,6 +105,7 @@ fun FullscreenVideo(s: PlaybackState, player: PlayerViewModel, vm: VideoViewMode
     val current by rememberUpdatedState(s)
     val override by player.seekOverride.collectAsStateWithLifecycle()
     val currentOverride by rememberUpdatedState(override)
+    val step by player.seekStep.collectAsStateWithLifecycle()
     val jump = { by: Double ->
         val duration = current.track?.durationSec ?: 0.0
         if (duration > 0) {
@@ -125,11 +128,11 @@ fun FullscreenVideo(s: PlaybackState, player: PlayerViewModel, vm: VideoViewMode
             .fillMaxSize()
             .background(Color.Black)
             // Taps toggle the controls; drags stop here instead of moving Now Playing under it.
-            // Double tap on the left or right half jumps 10 s, as video players do.
-            .pointerInput(Unit) {
+            // Double tap on the left or right half jumps by the seek step, as video players do.
+            .pointerInput(step) {
                 detectTapGestures(
                     onTap = { controls = !controls },
-                    onDoubleTap = { at -> jump(if (at.x < size.width / 2) -JUMP_SEC else JUMP_SEC) },
+                    onDoubleTap = { at -> jump(if (at.x < size.width / 2) -step.toDouble() else step.toDouble()) },
                 )
             }
             .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume() } },
@@ -167,8 +170,8 @@ fun FullscreenVideo(s: PlaybackState, player: PlayerViewModel, vm: VideoViewMode
                         IconButton(onClick = { player.previous(); used++ }) {
                             Icon(Icons.Filled.SkipPrevious, stringResource(R.string.action_previous), tint = Color.White)
                         }
-                        IconButton(onClick = { jump(-JUMP_SEC) }) {
-                            Icon(Icons.Filled.Replay10, stringResource(R.string.action_rewind), tint = Color.White)
+                        IconButton(onClick = { jump(-step.toDouble()) }) {
+                            Icon(if (step == 10) Icons.Filled.Replay10 else Icons.Filled.FastRewind, stringResource(R.string.seek_back, step), tint = Color.White)
                         }
                         FilledTonalIconButton(onClick = { player.playPause(); used++ }, Modifier.size(56.dp)) {
                             Icon(
@@ -176,8 +179,8 @@ fun FullscreenVideo(s: PlaybackState, player: PlayerViewModel, vm: VideoViewMode
                                 stringResource(if (s.isPlaying) R.string.action_pause else R.string.action_play),
                             )
                         }
-                        IconButton(onClick = { jump(JUMP_SEC) }) {
-                            Icon(Icons.Filled.Forward10, stringResource(R.string.action_forward), tint = Color.White)
+                        IconButton(onClick = { jump(step.toDouble()) }) {
+                            Icon(if (step == 10) Icons.Filled.Forward10 else Icons.Filled.FastForward, stringResource(R.string.seek_forward, step), tint = Color.White)
                         }
                         IconButton(onClick = { player.next(); used++ }) {
                             Icon(Icons.Filled.SkipNext, stringResource(R.string.action_next), tint = Color.White)
@@ -224,4 +227,3 @@ private fun FullscreenSeek(s: PlaybackState, vm: PlayerViewModel, override: Doub
 }
 
 private const val CONTROLS_MS = 3_000L
-private const val JUMP_SEC = 10.0

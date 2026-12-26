@@ -51,13 +51,15 @@ data class PlaybackState(
     val hasVideo: Boolean = false,
     /** Phone target only: the Song / Video switch is on Video (for the session, not the track). */
     val videoMode: Boolean = false,
+    /** Phone target only: how fast it plays, so the position between two reports is right. */
+    val speed: Float = 1f,
 ) {
     val isPlaying get() = trackState == TrackState.Playing || trackState == TrackState.Buffering
 
     fun progressAt(nowMs: Long): Double {
         val dur = track?.durationSec ?: 0.0
         if (trackState != TrackState.Playing) return progressSec
-        val p = progressSec + (nowMs - reportedAtMs) / 1000.0
+        val p = progressSec + (nowMs - reportedAtMs) / 1000.0 * speed
         return if (dur > 0) p.coerceAtMost(dur) else p
     }
 

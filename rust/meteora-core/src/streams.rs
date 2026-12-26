@@ -134,6 +134,8 @@ fn pick(root: &Json, max: i32, allow_cipher: bool, container: &str) -> Option<Js
         "bitrate": bitrate(best),
         "url": url,
         "cipher": cipher,
+        // How much louder than YouTube's target the track is; the player turns it down by as much.
+        "loudness_db": best.get("loudnessDb").and_then(Json::as_f64),
         "content_length": field(best, "contentLength").and_then(|s| s.parse::<i64>().ok()).filter(|&n| n > 0),
         "expires_in_sec": field(sd, "expiresInSeconds").and_then(|s| s.parse::<i64>().ok()).unwrap_or(DEFAULT_EXPIRES_SEC),
     }))
@@ -502,6 +504,14 @@ mod tests {
         assert_eq!(decode("50%"), "50%");
         assert_eq!(decode("%zz"), "%zz");
         assert_eq!(decode("a%2"), "a%2");
+    }
+
+    #[test]
+    fn loudness_is_passed_on() {
+        let player = |loud: &str| format!(r#"{{"playabilityStatus":{{"status":"OK"}},"streamingData":{{"adaptiveFormats":[{{"itag":251,"mimeType":"audio/webm; codecs=\"opus\"","url":"https://r/v","averageBitrate":130000{loud}}}]}}}}"#);
+        let db = |p: String| serde_json::from_str::<Json>(&pick_audio(&p, "High", false)).unwrap()["format"]["loudness_db"].clone();
+        assert_eq!(db(player(r#","loudnessDb":2.91"#)).as_f64(), Some(2.91));
+        assert!(db(player("")).is_null());
     }
 
     #[test]

@@ -70,6 +70,8 @@ object DownloadsLibrary {
         collation: LibraryCollation,
         nowMs: Long,
         zone: ZoneId,
+        /** Video id → when it was last played on this phone. */
+        played: Map<String, Long> = emptyMap(),
     ): DownloadsView {
         val hasSmart = songs.any { it.smartOnly }
         val filter = if (hasSmart) q.filter else DownloadFilter.All
@@ -108,6 +110,17 @@ object DownloadsLibrary {
             DownloadGroup.Songs -> when (q.sort) {
                 LibrarySort.Size -> shown.sortedWith(compareByDescending<DownloadEntry> { it.bytes }.then(byTitle)).forEach {
                     rows += DownloadRow.Song(it); order += it
+                }
+                LibrarySort.Played -> {
+                    var last: Label? = null
+                    val (heard, never) = shown.partition { (played[it.videoId] ?: 0) > 0 }
+                    heard.sortedWith(compareByDescending<DownloadEntry> { played.getValue(it.videoId) }.then(byTitle)).forEach {
+                        val l = dateBucket(played.getValue(it.videoId), nowMs, zone)
+                        if (l != last) { header(l); last = l }
+                        rows += DownloadRow.Song(it); order += it
+                    }
+                    if (never.isNotEmpty()) header(Label.NotPlayed)
+                    never.sortedWith(byTitle).forEach { rows += DownloadRow.Song(it); order += it }
                 }
                 LibrarySort.Artist -> {
                     val (various, named) = shown.partition { LibraryCollation.isVarious(it.artist) }

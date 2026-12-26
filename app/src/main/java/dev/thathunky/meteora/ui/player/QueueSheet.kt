@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.Icon
@@ -66,7 +67,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** The PC's queue. Drag to reorder (one queueMove on drop), swipe to remove, tap to jump. */
 @Composable
-fun QueueSheet(s: PlaybackState, vm: PlayerViewModel, onDismiss: () -> Unit, onSave: (videoIds: List<String>) -> Unit) {
+fun QueueSheet(s: PlaybackState, vm: PlayerViewModel, onDismiss: () -> Unit, onClear: (() -> Unit)?, onSave: (videoIds: List<String>) -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val haptics = LocalHapticFeedback.current
     val look = LocalLook.current
@@ -98,6 +99,7 @@ fun QueueSheet(s: PlaybackState, vm: PlayerViewModel, onDismiss: () -> Unit, onS
                     onClick = { onSave(s.queue.map { it.videoId }.distinct()) },
                     text = stringResource(R.string.save_short),
                 )
+                if (onClear != null) MIconButton(Icons.Outlined.ClearAll, stringResource(R.string.queue_clear), onClick = onClear, text = stringResource(R.string.action_clear))
             }
         }
         if (items.isEmpty() && s.automix.isEmpty()) {

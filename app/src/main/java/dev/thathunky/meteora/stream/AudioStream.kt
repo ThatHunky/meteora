@@ -18,6 +18,8 @@ data class AudioStream(
     val quality: StreamQuality = StreamQuality.High,
     /** File size in bytes when YouTube reports it. Lets the player ask for an exact byte range. */
     val contentLength: Long? = null,
+    /** How much louder than YouTube's target it is (`loudnessDb`); null when YouTube did not say. */
+    val loudnessDb: Double? = null,
 )
 
 class StreamException(message: String, cause: Throwable? = null) : Exception(message, cause)

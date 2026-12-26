@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.Button
@@ -52,6 +53,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.thathunky.meteora.R
 import dev.thathunky.meteora.ui.components.ButtonKind
 import dev.thathunky.meteora.ui.components.MButton
+import dev.thathunky.meteora.ui.components.MIconButton
 import dev.thathunky.meteora.ui.components.PageTitle
 import dev.thathunky.meteora.ui.components.SectionHeader
 import dev.thathunky.meteora.ui.components.rowSlotHeight
@@ -298,6 +300,7 @@ fun LibraryScreen(
     onSignIn: () -> Unit,
     onPlayLiked: (shuffle: Boolean, ids: List<String>) -> Unit,
     onNewPlaylist: () -> Unit,
+    onHistory: () -> Unit,
     bottomPadding: Dp,
     vm: LibraryViewModel = hiltViewModel(),
 ) {
@@ -316,7 +319,10 @@ fun LibraryScreen(
     Column(Modifier.fillMaxSize()) {
         // The same title as Home and Settings, and the look's own toggle row instead of a
         // Material tab row, which drew the same in every look.
-        PageTitle(stringResource(R.string.nav_library))
+        Row(Modifier.fillMaxWidth().padding(end = look.screenPadding / 2), verticalAlignment = Alignment.Bottom) {
+            Box(Modifier.weight(1f)) { PageTitle(stringResource(R.string.nav_library)) }
+            MIconButton(Icons.Outlined.History, stringResource(R.string.library_history), onClick = onHistory, text = stringResource(R.string.library_history))
+        }
         // Chips that scroll: seven names do not fit a segmented row. The numbers are saved state, so new ones go last.
         val names = listOf(
             0 to R.string.library_liked,

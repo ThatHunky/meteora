@@ -16,6 +16,7 @@ sealed interface Label {
     data object ThisMonth : Label { override val id get() = "month" }
     data class Month(val year: Int, val month: Int) : Label { override val id get() = "m:$year-$month" }
     data object Earlier : Label { override val id get() = "earlier" }
+    data object NotPlayed : Label { override val id get() = "notplayed" }
     data object NoAlbum : Label { override val id get() = "noalbum" }
     data object Various : Label { override val id get() = "various" }
     data object Collections : Label { override val id get() = "collections" }
@@ -25,7 +26,7 @@ sealed interface Label {
 enum class DownloadGroup { Songs, Artists, Albums, Recent }
 
 /** Every sort any library list offers; each list allows some of them ([sortsFor]). */
-enum class LibrarySort { Default, Title, Artist, Album, Count, Size }
+enum class LibrarySort { Default, Title, Artist, Album, Count, Size, Played }
 
 /** Which downloads the list shows. Smart = kept by smart downloads only. */
 enum class DownloadFilter { All, Mine, Smart }
@@ -35,7 +36,7 @@ enum class LibraryScreen { Downloads, Liked, Playlists }
 
 object LibraryChoices {
     fun sortsFor(group: DownloadGroup): List<LibrarySort> = when (group) {
-        DownloadGroup.Songs -> listOf(LibrarySort.Title, LibrarySort.Artist, LibrarySort.Size)
+        DownloadGroup.Songs -> listOf(LibrarySort.Title, LibrarySort.Artist, LibrarySort.Size, LibrarySort.Played)
         DownloadGroup.Artists -> listOf(LibrarySort.Title, LibrarySort.Count, LibrarySort.Size)
         DownloadGroup.Albums -> listOf(LibrarySort.Title, LibrarySort.Artist, LibrarySort.Size)
         DownloadGroup.Recent -> emptyList()

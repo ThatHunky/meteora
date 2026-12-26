@@ -116,6 +116,9 @@ fun QueueEntry.toLocal() = LocalSong(videoId, title, artist, durationSec = parse
 /** A track's picture could not be resolved; it then plays as audio. An IOException, as data sources must throw. */
 class VideoUnavailableException(message: String, cause: Throwable?) : IOException(message, cause)
 
+/** "Stream on Wi-Fi only" is on and the network is metered. Not a network fault, so it is not retried by itself. */
+class WifiOnlyException : IOException("streaming is set to Wi-Fi only")
+
 /** "3:45" / "1:02:03" → seconds. */
 fun parseDuration(text: String?): Double =
     text?.split(':')?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.isNotEmpty() }
@@ -138,6 +141,8 @@ class LocalEngine @Inject constructor(
     private val autoplay: AutoplayStore,
     private val downloads: dev.thathunky.meteora.downloads.DownloadManager,
     private val filter: dev.thathunky.meteora.filter.ContentFilter,
+    private val listening: ListeningStore,
+    private val reporter: PlayReporter,
 ) {
     private val _state = MutableStateFlow<PlaybackState?>(null)
     val state: StateFlow<PlaybackState?> = _state.asStateFlow()
@@ -171,6 +176,8 @@ class LocalEngine @Inject constructor(
     private val pinnedFile = ConcurrentHashMap<String, String>()
     /** Media id the player itself moved past after it failed to play: that is no skip for the listening log. Main thread. */
     private var skippedBroken: String? = null
+    /** The track the play reporter was last told about. Main thread. */
+    private var lastReported: String? = null
     /** Media id of the last track, counted when the queue played to its end. Main thread. */
     private var endedCounted: String? = null
     /** Video id of a song that [play] started by itself while its queue is still loading. Main thread. */
@@ -208,7 +215,9 @@ class LocalEngine @Inject constructor(
             // Runs on ExoPlayer's loader thread, so blocking is fine. The tier is fixed at the
             // first open: a later open (seek, stall) of another format would mix two files' bytes.
             val q = pinned.getOrPut(id) { resolver.quality.current() }
+            if (listening.wifiOnly.on.value && listening.metered()) throw WifiOnlyException()
             val stream = runBlocking { resolver.resolve(id, q) }
+            stream.loudnessDb?.let { if (loudness.put(id, it) == null) scope.launch(Dispatchers.Main) { applyVolume() } }
             // YouTube throttles an open-ended request ("from byte N to the end") to about twice
             // playback speed. Asking for the exact byte range downloads at full speed, which is
             // what lets the buffer below fill and the next track load ahead.
@@ -242,9 +251,52 @@ class LocalEngine @Inject constructor(
             .build()
             .apply {
                 addListener(listener)
+                setPlaybackSpeed(speed)
+                pauseAtEndOfMediaItems = onItemEnd != null
                 // No picture until a screen shows one (attachVideo).
                 trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
             }
+    }
+
+    // ---- volume, speed, sound effects ----
+
+    /** The volume the user set, 0 to 1; what the player gets is this times the track's gain. Main thread. */
+    private var userVolume = 1f
+    /** Video id → YouTube's loudness for it, as its stream was looked up. Written on the loader thread. */
+    private val loudness = ConcurrentHashMap<String, Double>()
+    /** Main thread. */
+    private var speed = 1f
+    /** Set while the sleep timer waits for the end of the track. Main thread. */
+    private var onItemEnd: (() -> Unit)? = null
+
+    init {
+        scope.launch(Dispatchers.Main) { listening.evenVolume.on.collect { applyVolume() } }
+    }
+
+    /** Main thread. */
+    private fun applyVolume() {
+        val p = _player ?: return
+        val gain = if (listening.evenVolume.on.value) Loudness.gain(p.currentMediaItem?.let { loudness[it.mediaId] }) else 1f
+        val v = userVolume * gain
+        if (p.volume == v) return
+        Log.i(TAG, "volume gain %.2f for ${p.currentMediaItem?.mediaId}".format(java.util.Locale.ROOT, gain))
+        p.volume = v
+    }
+
+    /** 0.5 to 2, with the pitch kept. For this run of the app. */
+    fun setSpeed(value: Float) = scope.launch(Dispatchers.Main) {
+        speed = value.coerceIn(0.5f, 2f)
+        _player?.setPlaybackSpeed(speed)
+        publish()
+    }
+
+    /** What an equalizer app attaches to. Main thread. */
+    val audioSessionId: Int get() = player.audioSessionId
+
+    /** Stop once at the end of the current track and call [done]. Main thread. */
+    fun pauseAtItemEnd(on: Boolean, done: () -> Unit = {}) {
+        onItemEnd = if (on) done else null
+        _player?.pauseAtEndOfMediaItems = on
     }
 
     // ---- video ----
@@ -454,8 +506,19 @@ class LocalEngine @Inject constructor(
     }
 
     private val listener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) onItemEnd?.invoke()
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // A playlist change keeps the track that is playing: not another play of it.
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED || mediaItem?.mediaId != lastReported) reporter.started()
+            lastReported = mediaItem?.mediaId
+        }
+
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                applyVolume()
                 retried.clear()
                 // Tracks ahead may already be part-buffered in their pinned tier (two or more are
                 // fetched ahead), so only the ones behind the current track lose their pin.
@@ -502,6 +565,7 @@ class LocalEngine @Inject constructor(
             if (isPlaying) ticker = scope.launch(Dispatchers.Main) {
                 while (isActive) {
                     delay(5_000)
+                    _player?.let { p -> p.currentMediaItem?.let { reporter.progress(it.mediaId, p.currentPosition, p.duration.takeIf { d -> d != C.TIME_UNSET } ?: 0) } }
                     publish()
                 }
             }
@@ -512,6 +576,11 @@ class LocalEngine @Inject constructor(
             val id = p.currentMediaItem?.mediaId
             Log.w(TAG, "playback error on $id: ${error.errorCodeName}", error)
             when {
+                // The owner's own rule, not a fault: say so and stay on the track.
+                isWifiOnly(error) -> {
+                    _errors.tryEmit(WifiOnlyException())
+                    p.pause()
+                }
                 // Offline is not the track's fault: wait and try the same track again. Skipping
                 // here would burn through the whole queue while there is no network.
                 isNetworkError(error) -> retryWhenBackOnline(p, error)
@@ -549,6 +618,9 @@ class LocalEngine @Inject constructor(
             publish()
         }
     }
+
+    private fun isWifiOnly(error: PlaybackException): Boolean =
+        generateSequence(error.cause) { it.cause }.any { it is WifiOnlyException }
 
     private fun isVideoUnavailable(error: PlaybackException): Boolean =
         generateSequence(error.cause) { it.cause }.any { it is VideoUnavailableException }
@@ -851,7 +923,10 @@ class LocalEngine @Inject constructor(
             Command.Next -> p.seekToNextMediaItem()
             Command.Previous -> p.seekToPrevious()
             is Command.SeekTo -> p.seekTo((command.seconds * 1000).toLong())
-            is Command.SetVolume -> p.volume = command.volume / 100f
+            is Command.SetVolume -> {
+                userVolume = command.volume / 100f
+                applyVolume()
+            }
             is Command.SetRepeat -> {
                 p.repeatMode = when (command.mode) {
                     RepeatMode.All -> Player.REPEAT_MODE_ALL
@@ -1011,8 +1086,8 @@ class LocalEngine @Inject constructor(
             },
             progressSec = p.currentPosition / 1000.0,
             reportedAtMs = SystemClock.elapsedRealtime(),
-            volume = (p.volume * 100).toInt(),
-            muted = p.volume == 0f,
+            volume = (userVolume * 100).toInt(),
+            muted = userVolume == 0f,
             adPlaying = false,
             track = Track(
                 videoId = song.videoId,
@@ -1042,13 +1117,18 @@ class LocalEngine @Inject constructor(
             playlistId = playlistId,
             hasVideo = song.videoPlan != null && song.videoId !in noVideo,
             videoMode = videoMode,
+            speed = speed,
         )
     }
+
+    /** Whether [s] plays with its picture now. */
+    private fun withPicture(s: LocalSong) = videoMode && s.videoId !in noVideo && s.videoPlan != null &&
+        !(listening.noMobileVideo.on.value && listening.metered())
 
     /** In video mode, a song with a picture gets [Q_VIDEO] on its URI, which [MediaSources] reads. */
     private fun mediaItem(s: LocalSong): MediaItem = MediaItem.Builder()
         .setMediaId(s.videoId)
-        .setUri(if (videoMode && s.videoId !in noVideo && s.videoPlan != null) "$SCHEME://${s.videoId}?$Q_VIDEO=1&r=$videoRev" else "$SCHEME://${s.videoId}")
+        .setUri(if (withPicture(s)) "$SCHEME://${s.videoId}?$Q_VIDEO=1&r=$videoRev" else "$SCHEME://${s.videoId}")
         .setCustomCacheKey(s.videoId)
         .setMediaMetadata(
             MediaMetadata.Builder()

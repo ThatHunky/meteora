@@ -25,6 +25,8 @@ sealed interface ItemAction {
     data object RemoveFromPlaylist : ItemAction
     data object EditPlaylist : ItemAction
     data object DeletePlaylist : ItemAction
+    data object Credits : ItemAction
+    data object RemoveFromHistory : ItemAction
 }
 
 /** The account's side of an item; null where YouTube did not say, and then nothing is offered. */
@@ -61,7 +63,10 @@ fun itemActions(item: MusicItem, downloaded: Boolean = false, marks: ItemMarks =
         add(if (downloaded) ItemAction.RemoveDownload else ItemAction.Download)
         if (item.album?.browseId != null) add(ItemAction.GoToAlbum)
         if (item.artists.any { it.browseId != null }) add(ItemAction.GoToArtist)
+        // Music videos and uploads by others have none.
+        if (!item.isVideo) add(ItemAction.Credits)
         add(ItemAction.Share)
+        if (item.feedback?.removeFromHistory != null) add(ItemAction.RemoveFromHistory)
     }
     is MusicItem.Album, is MusicItem.Playlist -> buildList {
         addAll(listOf(ItemAction.Play, ItemAction.Shuffle, ItemAction.PlayNext, ItemAction.AddToQueue, ItemAction.Radio))

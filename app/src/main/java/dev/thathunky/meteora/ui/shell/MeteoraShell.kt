@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.thathunky.meteora.share.share
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -71,6 +72,8 @@ import dev.thathunky.meteora.data.PlaylistActions
 import dev.thathunky.meteora.ui.playlist.EditPlaylistScreen
 import dev.thathunky.meteora.ui.playlist.PlaylistPrompts
 import dev.thathunky.meteora.ui.playlist.PlaylistsViewModel
+import dev.thathunky.meteora.ytm.MoreLink
+import dev.thathunky.meteora.ytm.PageTile
 import dev.thathunky.meteora.ytm.PlaylistSource
 import dev.thathunky.meteora.ytm.Shelf
 import dev.thathunky.meteora.ui.browse.ShelfScreen
@@ -78,7 +81,9 @@ import dev.thathunky.meteora.ui.browse.marksOf
 import dev.thathunky.meteora.stream.StreamQuality
 import dev.thathunky.meteora.ui.browse.ActionsViewModel
 import dev.thathunky.meteora.ui.browse.ArtistScreen
+import dev.thathunky.meteora.ui.browse.BrowsePageScreen
 import dev.thathunky.meteora.ui.browse.CollectionScreen
+import dev.thathunky.meteora.ui.browse.PageSource
 import dev.thathunky.meteora.ui.browse.ItemAction
 import dev.thathunky.meteora.ui.browse.ItemActionsSheet
 import dev.thathunky.meteora.ui.browse.Opener
@@ -90,6 +95,9 @@ import dev.thathunky.meteora.ui.pairing.PairingScreen
 import dev.thathunky.meteora.ui.player.PlayerHost
 import dev.thathunky.meteora.ytm.MusicItem
 import kotlinx.coroutines.delay
+
+/** The account's listening history. */
+private const val HISTORY = "FEmusic_history"
 
 private data class Tab(val route: Route, @StringRes val label: Int, val icon: ImageVector)
 
@@ -165,6 +173,11 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
             push(if (list != null) PlaylistRoute(list, m.params, shelf.title) else ShelfRoute(m.browseId, m.params, shelf.title))
         }
     }
+    val openTile: (PageTile) -> Unit = { t -> push(PageRoute(t.link.browseId, t.link.params, t.title)) }
+    var creditsFor by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(Unit) {
+        vm.stoppedForData.collect { if (it) Toast.makeText(context.applicationContext, context.getString(R.string.data_stopped), Toast.LENGTH_LONG).show() }
+    }
     val changed by actions.library.changed.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         actions.library.failed.collect { f ->
@@ -195,6 +208,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     // Back on another tab's first page goes to Home, as in the official app, instead of leaving.
     BackHandler(enabled = tabIndex != 0 && backStack.size == 1 && !playerExpanded) { tabIndex = 0 }
 
+    val historyTitle = stringResource(R.string.library_history)
     val provider = entryProvider<NavKey> {
         entry<HomeRoute> {
             HomeScreen(opener, longPress, onSignIn = { push(SignInRoute) }, contentBottom, header = {
@@ -211,6 +225,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     else ids.firstOrNull()?.let { actions.playCollectionTrack("LM", it) }
                 },
                 onNewPlaylist = { playlists.create() },
+                onHistory = { push(PageRoute(HISTORY, null, historyTitle)) },
                 bottomPadding = contentBottom,
             )
         }
@@ -220,6 +235,10 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         entry<PlaylistRoute> { r -> CollectionScreen(r.playlistId, isAlbum = false, opener, longPress, contentBottom, params = r.params, titleIfNone = r.title, onEdit = { push(EditPlaylistRoute(it)) }) }
         entry<EditPlaylistRoute> { r -> EditPlaylistScreen(r.playlistId, onDone = { leave(r) }, contentBottom) }
         entry<ShelfRoute> { r -> ShelfScreen(r.browseId, r.params, r.title, opener, longPress, contentBottom) }
+        entry<PageRoute> { r ->
+            BrowsePageScreen(PageSource.Link(MoreLink(r.browseId, r.params)), r.title, opener, longPress, openMore, openTile, contentBottom, rows = r.browseId == HISTORY)
+        }
+        entry<RelatedRoute> { r -> BrowsePageScreen(PageSource.Related(r.videoId), r.title, opener, longPress, openMore, openTile, contentBottom) }
         entry<ArtistRoute> { r -> ArtistScreen(r.browseId, opener, longPress, openMore, contentBottom) }
         entry<SettingsRoute> { SettingsScreen(vm, push, contentBottom) }
         entry<SettingsAppearanceRoute> { AppearanceSettingsScreen(goBack, onEditTheme = { push(ThemeEditorRoute(it)) }, contentBottom) }
@@ -256,6 +275,8 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
+            // Covered by Now Playing: TalkBack must not read the page behind it.
+            modifier = if (playerExpanded && hasPlayer && !inPairing) Modifier.clearAndSetSemantics { } else Modifier,
             bottomBar = {
                 if (!inPairing) {
                     val items = tabs.map { NavItem(stringResource(it.label), it.icon) }
@@ -295,6 +316,11 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                 },
                 onRadio = actions::radioFromCurrent,
                 onSaveToPlaylist = { ids, title -> playlists.save(PlaylistSource.Songs(ids, title)) },
+                onRelated = { id, title ->
+                    playerExpanded = false
+                    push(RelatedRoute(id, title))
+                },
+                onCredits = { id, title -> creditsFor = id to title },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -303,6 +329,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     dev.thathunky.meteora.ui.downloads.DownloadsPremiumHost()
     dev.thathunky.meteora.ui.downloads.OpenDownloadsEffect { push(DownloadsRoute) }
     PlaylistPrompts(playlists)
+    creditsFor?.let { (id, title) -> dev.thathunky.meteora.ui.player.CreditsDialog(id, title, onDismiss = { creditsFor = null }) }
     sheetFor?.let { item ->
         ItemActionsSheet(
             item = item,
@@ -333,6 +360,8 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     ItemAction.DeletePlaylist -> (item as? MusicItem.Playlist)?.let { playlists.askDelete(it.playlistId, it.title) }
                     ItemAction.HideArtist -> hideArtist(dev.thathunky.meteora.ui.filter.hideableArtists(item), item.feedback?.dontRecommendArtist)
                     ItemAction.NotInterested -> notInterested(item)
+                    ItemAction.Credits -> (item as? MusicItem.Song)?.let { creditsFor = it.videoId to it.title }
+                    ItemAction.RemoveFromHistory -> actions.removeFromHistory(item)
                 }
             },
             onDismiss = { sheetFor = null },

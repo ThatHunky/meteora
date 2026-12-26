@@ -21,11 +21,11 @@ class ItemActionsTest {
     private val song = MusicItem.Song("O7gRpIKfSCM", "Closer", listOf(ArtistRef("NIN", "UCx")), AlbumRef("TDS", "MPREb_x"), "6:14", null, false)
 
     @Test fun `song with album and artist`() =
-        assertEquals(listOf(PlayNext, AddToQueue, Radio, SaveToPlaylist, Download, GoToAlbum, GoToArtist, Share), itemActions(song))
+        assertEquals(listOf(PlayNext, AddToQueue, Radio, SaveToPlaylist, Download, GoToAlbum, GoToArtist, ItemAction.Credits, Share), itemActions(song))
 
     @Test fun `song without links has no go-to entries`() =
         assertEquals(
-            listOf(PlayNext, AddToQueue, Radio, SaveToPlaylist, Download, Share),
+            listOf(PlayNext, AddToQueue, Radio, SaveToPlaylist, Download, ItemAction.Credits, Share),
             itemActions(song.copy(artists = listOf(ArtistRef("NIN", null)), album = AlbumRef("TDS", null))),
         )
 
@@ -50,7 +50,7 @@ class ItemActionsTest {
         assertEquals(listOf(Shuffle, Radio, Share), itemActions(MusicItem.Artist("UCx", "NIN", "", null)))
 
     @Test fun `downloaded items offer removal instead`() {
-        assertEquals(listOf(PlayNext, AddToQueue, Radio, SaveToPlaylist, RemoveDownload, GoToAlbum, GoToArtist, Share), itemActions(song, downloaded = true))
+        assertEquals(listOf(PlayNext, AddToQueue, Radio, SaveToPlaylist, RemoveDownload, GoToAlbum, GoToArtist, ItemAction.Credits, Share), itemActions(song, downloaded = true))
         assertEquals(listOf(Play, Shuffle, PlayNext, AddToQueue, Radio, SaveToPlaylist, RemoveDownload, Share), itemActions(MusicItem.Album("MPREb_x", "TDS", "", null, null), downloaded = true))
     }
 }

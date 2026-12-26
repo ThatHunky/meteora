@@ -40,7 +40,7 @@ class InnerTubeStreams(private val http: OkHttpClient) {
             answer = pickAudio(player(videoId, visitor()), quality, container = container)
         }
         val picked = answer.picked ?: throw StreamException("player: ${answer.status} ${answer.reason.orEmpty()} for $videoId")
-        Log.i(TAG, "resolved $videoId in ${SystemClock.elapsedRealtime() - t} ms: $quality → itag ${picked.itag}, ${picked.bitrate / 1000} kbps")
+        Log.i(TAG, "resolved $videoId in ${SystemClock.elapsedRealtime() - t} ms: $quality → itag ${picked.itag}, ${picked.bitrate / 1000} kbps, loudness ${picked.loudnessDb}")
         AudioStream(
             videoId = videoId,
             url = picked.url,
@@ -50,6 +50,7 @@ class InnerTubeStreams(private val http: OkHttpClient) {
             cacheKey = "$videoId/${picked.itag}",
             quality = quality,
             contentLength = picked.contentLength,
+            loudnessDb = picked.loudnessDb,
         )
     }
 
@@ -145,7 +146,7 @@ class InnerTubeStreams(private val http: OkHttpClient) {
     }
 
     /** [url] is empty when the format only has a [cipher] (`signatureCipher` query string). */
-    data class Picked(val itag: Int, val url: String, val expiresInSec: Long, val bitrate: Int, val contentLength: Long? = null, val cipher: String? = null) {
+    data class Picked(val itag: Int, val url: String, val expiresInSec: Long, val bitrate: Int, val contentLength: Long? = null, val cipher: String? = null, val loudnessDb: Double? = null) {
         /** The form the core takes it back in. */
         fun toCoreJson(): String = buildJsonObject {
             put("itag", itag)
@@ -186,6 +187,7 @@ class InnerTubeStreams(private val http: OkHttpClient) {
                         expiresInSec = it.text("expires_in_sec")?.toLongOrNull() ?: 6 * 3600,
                         bitrate = it.text("bitrate")?.toIntOrNull() ?: 0,
                         contentLength = it.text("content_length")?.toLongOrNull(),
+                        loudnessDb = it.text("loudness_db")?.toDoubleOrNull(),
                     )
                 },
             )

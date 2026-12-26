@@ -46,6 +46,8 @@ class YtmClient(
     @Volatile private var clientVersion: String = FALLBACK_CLIENT_VERSION
     @Volatile private var versionChecked = false
     private val json = Json { ignoreUnknownKeys = true }
+    /** Who YouTube thinks a signed-out caller is. Only for this run, and never sent with the account. */
+    @Volatile private var visitor: String? = null
 
     suspend fun search(query: String, filter: SearchFilter = SearchFilter.All): SearchResults =
         YtmParser.search(post("search", buildJsonObject {
@@ -190,6 +192,45 @@ class YtmClient(
     suspend fun artist(browseId: String): ArtistPage = YtmParser.artist(browse(browseId))
 
     suspend fun home(): List<Shelf> = YtmParser.shelves(browse("FEmusic_home"))
+
+    /** Any page made of shelves ([BrowsePage]). */
+    suspend fun page(link: MoreLink): BrowsePage = YtmParser.page(browse(link.browseId, link.params))
+
+    /** The shelves after [BrowsePage.next]. */
+    suspend fun morePage(token: PageToken): BrowsePage = YtmParser.page(browseMore(token))
+
+    /** What YouTube relates to a song; no shelves when it has nothing. */
+    suspend fun related(videoId: String): BrowsePage =
+        YtmParser.relatedId(nextRaw(videoId))?.let { page(MoreLink(it, null)) } ?: BrowsePage(null, emptyList())
+
+    /** Who made a song; empty when YouTube has no credits for it (it answers those with an error). */
+    suspend fun credits(videoId: String): List<CreditGroup> = try {
+        YtmParser.credits(browse("MPTC$videoId"))
+    } catch (e: YtmException) {
+        if (e.status == 404 || e.status == 400 || e.status == 500) emptyList() else throw e
+    }
+
+    /**
+     * Counts a play in the account's history, the way the web player does. False when signed out
+     * or when YouTube gave no address to call. Never called unless the owner switched it on.
+     */
+    suspend fun reportPlay(videoId: String): Boolean {
+        val headers = auth.headers() ?: return false
+        val root = post("player", buildJsonObject {
+            put("videoId", videoId)
+            putJsonObject("playbackContext") {
+                putJsonObject("contentPlaybackContext") { put("signatureTimestamp", System.currentTimeMillis() / 86_400_000 - 1) }
+            }
+        })
+        val url = root["playbackTracking"]["videostatsPlaybackUrl"].str("baseUrl")?.takeIf(::isTrackingUrl) ?: return false
+        val cpn = (1..16).map { CPN_CHARS.random() }.joinToString("")
+        val sep = if ('?' in url) '&' else '?'
+        return http.get("$url${sep}ver=2&c=WEB_REMIX&cpn=$cpn") {
+            header(HttpHeaders.UserAgent, USER_AGENT)
+            header(HttpHeaders.Referrer, "$ORIGIN/")
+            headers.forEach { (k, v) -> header(k, v) }
+        }.status.isSuccess()
+    }
 
     suspend fun likedSongs(): CollectionPage = YtmParser.collection(browse("VLLM"))
 
@@ -366,11 +407,15 @@ class YtmClient(
                 header("X-Goog-Api-Format-Version", "1")
             }
             authHeaders?.forEach { (k, v) -> header(k, v) }
+            // Signed out, a next page is empty unless it is asked for by the visitor the first one was given to.
+            if (authHeaders == null && !android) visitor?.let { header("X-Goog-Visitor-Id", it) }
             setBody(full.toString())
         }
         val text = res.bodyAsText()
         if (!res.status.isSuccess()) throw YtmException(res.status.value, "InnerTube $endpoint: HTTP ${res.status.value}")
-        return json.parseToJsonElement(text)
+        return json.parseToJsonElement(text).also {
+            if (authHeaders == null && !android) it["responseContext"].str("visitorData")?.let { v -> visitor = v }
+        }
     }
 
     /** The web client version drifts; read the current one from the page once per process. */
@@ -395,6 +440,13 @@ class YtmClient(
     companion object {
         const val ORIGIN = "https://music.youtube.com"
         private const val MAX_PAGES = 100
+        private const val CPN_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+
+        /** The account's cookies go along with this call: YouTube's own hosts over HTTPS only. */
+        internal fun isTrackingUrl(url: String): Boolean {
+            val u = runCatching { java.net.URI(url.substringBefore('?')) }.getOrNull() ?: return false
+            return u.scheme == "https" && u.userInfo == null && u.host?.let { it == "youtube.com" || it.endsWith(".youtube.com") } == true
+        }
         /** The web player's "Shuffle play": the whole list in random order, over all its pages (docs/bugfix-plan.md). */
         const val SHUFFLE_PARAMS = "wAEB8gECKAE%3D"
         /** Logcat tag for the feedback call's outcome (never its token). */

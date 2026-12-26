@@ -324,3 +324,25 @@ Used only for the content filter's country rules (`filter/MusicBrainz.kt`).
 - **Examples:** `"Okean Elzy"` → one artist, name `Океан Ельзи`, country `UA`, score 100 through its alias. `"Nirvana"` → the US band at 100, the UK one at 81, then 75 and below. `"Кино"` → `RU` at 100, the rest at 71 and below.
 - **Busy:** about half of the first requests got `503` with `{"error": "The MusicBrainz web server is currently busy. Please try again later."}` even a few seconds apart, with `X-RateLimit-*` headers on the successful ones. The app treats a non-200 as "not answered" and backs off; it never caches it.
 - **Fixtures:** `fixtures/musicbrainz/artist-okean-elzy.json`, `artist-nirvana.json`, `artist-kino.json`, trimmed to the fields above and five artists.
+
+## Player extras, pages and podcasts (probed 2026-12-26)
+
+Read-only calls without an account, except where "signed in" is said. `WEB_REMIX` unless another client is named.
+
+**Player.** The visionOS `player` answer has `loudnessDb` on every audio format (how far the track is above YouTube's −14 LKFS target; negative for quiet ones), `playbackTracking` addresses on `s.youtube.com`, and `captions.playerCaptionsTracklistRenderer.captionTracks[].baseUrl`. Anonymous `WEB_REMIX` `player` says UNPLAYABLE and has no tracking, so counting a play needs the account. Signed-in reporting was written from the web player's known form (`videostatsPlaybackUrl` + `ver=2&c=WEB_REMIX&cpn=<16 characters>`) and has **not** been tried: it writes to the owner's history.
+
+**Around a song.** `next` lists the tabs Up next, Lyrics (`MPLY…`), Comments (a continuation token) and Related (`MPTR…`). Related is a normal page of carousels. Credits are `browse MPTC<videoId>`: a `dismissableDialogRenderer` with one `dismissableDialogContentSectionRenderer` per role. A song without credits answers HTTP 500, not an empty dialog.
+
+**Pages of shelves.** Home, Explore, moods, charts and Related share `sectionListRenderer` with `musicCarouselShelfRenderer`, `musicShelfRenderer` and `gridRenderer` (whose rows are in `items`, title in `header.gridHeaderRenderer`). Buttons to other pages are `musicNavigationButtonRenderer` (`clickCommand.browseEndpoint`, colour in `solid.leftStripeColor`).
+
+- Explore is `FEmusic_explore`; its buttons lead to `FEmusic_new_releases`, `FEmusic_charts` and `FEmusic_moods_and_genres`; one mood is `FEmusic_moods_and_genres_category` with `params`. Top artists in Charts carry their rank in `musicCustomIndexColumnRenderer`.
+- Home's chips are the same `FEmusic_home` with `params`.
+- The next page of Home is `sectionListRenderer.continuations[].nextContinuationData`. **Signed out it is empty unless `X-Goog-Visitor-Id` is sent** with the `responseContext.visitorData` of the first page (1 KB against 277 KB).
+- `FEmusic_history` needs the account. Its rows have the menu entry with icon `REMOVE_FROM_HISTORY` and a `feedbackToken` (seen signed in on a phone; not pressed).
+- `FEmusic_podcasts` is a 404. `FEmusic_library_non_music_audio_list` and `FEmusic_library_privately_owned_tracks` need the account.
+
+**Search.** Filter `params` differ from query to query: take them from the answer's chips. A filtered result pages through `musicShelfRenderer.continuations` → `musicShelfContinuation`; an unfiltered one has no more pages.
+
+**Podcasts.** A show is `MPSP…`: `musicResponsiveHeaderRenderer` and a `musicShelfRenderer` of `musicMultiRowListItemRenderer` with continuations. An episode's page is `MPED<videoId>`; its row has `onTap.watchEndpoint.videoId`, a subtitle ("views • date"), a description, and `playbackProgress.musicPlaybackProgressRenderer` with the percentage heard and the length.
+
+**Comments.** `next` with the tab's continuation gives 20 `commentEntityPayload` entities (text in `properties.content.content`, author, time, likes, reply count) and `continuationItemRenderer`s for more comments and for replies.

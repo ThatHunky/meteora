@@ -158,8 +158,6 @@
     <string name="action_fullscreen">На весь екран</string>
     <string name="action_video_options">Параметри відео</string>
     <string name="stats_for_nerds">Статистика для сисадмінів</string>
-    <string name="action_rewind">Назад на 10 секунд</string>
-    <string name="action_forward">Вперед на 10 секунд</string>
     <string name="action_exit_fullscreen">Вийти з повноекранного режиму</string>
     <string name="video_quality">Якість відео</string>
     <string name="video_quality_low">360p</string>
@@ -502,7 +500,6 @@
     <string name="theme_font_mono">Моноширинний</string>
     <string name="theme_font_serif">Заголовки із засічками</string>
     <string name="theme_details">Деталі</string>
-    <string name="theme_as_style">Як у стилі</string>
     <string name="theme_corners">Кути</string>
     <string name="theme_outline">Контур</string>
     <string name="theme_shadow">Тінь</string>
@@ -510,4 +507,41 @@
     <string name="theme_reset">Скинути деталі</string>
     <string name="theme_preview_title">Назва пісні</string>
     <string name="theme_preview_artist">Виконавець · Альбом</string>
+
+    <!-- Player and listening (docs/player-listening-plan.md) -->
+    <string name="listening_title">Прослуховування</string>
+    <string name="sleep_timer">Таймер сну</string>
+    <string name="sleep_note">Поставить музику на паузу, на ПК теж.</string>
+    <string name="sleep_set">Пауза через: %1$s</string>
+    <string name="sleep_minutes">%1$d хв</string>
+    <string name="sleep_end_of_track">Кінець треку</string>
+    <string name="sleep_off">Вимкнути таймер</string>
+    <string name="speed">Швидкість</string>
+    <string name="equalizer">Еквалайзер</string>
+    <string name="equalizer_none">На цьому телефоні немає еквалайзера</string>
+    <string name="action_related">Схоже</string>
+    <string name="action_credits">Автори пісні</string>
+    <string name="credits_none">YouTube не знає авторів цієї пісні</string>
+    <string name="credits_failed">Не вдалося завантажити авторів</string>
+    <string name="action_close">Закрити</string>
+    <string name="library_history">Історія</string>
+    <string name="action_remove_history">Вилучити з історії</string>
+    <string name="queue_clear">Очистити чергу й зупинити</string>
+    <string name="seek_back">Назад на %1$d с</string>
+    <string name="seek_forward">Вперед на %1$d с</string>
+    <string name="seconds_short">%1$d с</string>
+    <string name="seek_step">Крок перемотки</string>
+    <string name="seek_step_note">На скільки перемотує подвійний дотик до відео на весь екран.</string>
+    <string name="data_title">Мобільні дані</string>
+    <string name="data_wifi_only">Слухати лише через Wi-Fi</string>
+    <string name="data_wifi_only_note">Без Wi-Fi на телефоні грають лише завантажені пісні.</string>
+    <string name="data_no_video">Без відео через мобільні дані</string>
+    <string name="data_no_video_note">Замість відео грає лише звук.</string>
+    <string name="data_stopped">Зупинено: увімкнено «Слухати лише через Wi-Fi» (Налаштування → Відтворення)</string>
+    <string name="even_volume">Однакова гучність</string>
+    <string name="even_volume_note">Робить гучні треки тихішими, на телефоні.</string>
+    <string name="report_plays">Додавати прослухане на телефоні в історію YouTube</string>
+    <string name="report_plays_note">Вимкнено: YouTube не дізнається, що грає телефон через Meteora. Увімкнено: це потрапляє в історію акаунта й впливає на рекомендації.</string>
+    <string name="lib_sort_played">Нещодавно слухали</string>
+    <string name="lib_not_played">Ще не слухали</string>
 </resources>

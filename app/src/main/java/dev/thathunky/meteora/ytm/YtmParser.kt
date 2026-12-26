@@ -39,9 +39,11 @@ object YtmParser {
 
     private fun shelves(root: JsonElement, keys: List<String>): List<Shelf> = root.findAllOf(keys).mapNotNull { (_, shelf) ->
         val header = shelf["header"]
-        val title = (header["musicCarouselShelfBasicHeaderRenderer"] ?: header["musicShelfHeaderRenderer"])["title"].runsText()
+        val title = (header["musicCarouselShelfBasicHeaderRenderer"] ?: header["musicShelfHeaderRenderer"] ?: header["gridHeaderRenderer"])["title"].runsText()
             .ifBlank { shelf["title"].runsText() }
-        val items = shelf["contents"].array().mapNotNull { c ->
+        val entries = (shelf["contents"] ?: shelf["items"]).array()
+        val tiles = entries.mapNotNull { it["musicNavigationButtonRenderer"]?.let(::tile) }
+        val items = entries.mapNotNull { c ->
             c["musicTwoRowItemRenderer"]?.let { twoRowItem(it as JsonObject) }
                 ?: c["musicResponsiveListItemRenderer"]?.let { responsiveItem(it as JsonObject) }
         }
@@ -50,7 +52,43 @@ object YtmParser {
             ?: shelf["bottomEndpoint"]["browseEndpoint"]
         // "UC…" leads back to the channel with a tab chosen, which answers with an empty page.
         val link = more.str("browseId")?.takeIf { !it.startsWith("UC") }?.let { MoreLink(it, more.str("params")) }
-        if (items.isEmpty()) null else Shelf(title, items, link)
+        if (items.isEmpty() && tiles.isEmpty()) null else Shelf(title, items, link, tiles)
+    }
+
+    private fun tile(b: JsonElement): PageTile? {
+        val to = b["clickCommand"]["browseEndpoint"]
+        return PageTile(
+            title = b["buttonText"].runsText().ifBlank { return null },
+            link = MoreLink(to.str("browseId") ?: return null, to.str("params")),
+            color = b["solid"].str("leftStripeColor")?.toLongOrNull(),
+        )
+    }
+
+    /** Any page of shelves, or the further shelves behind a [BrowsePage.next]. */
+    fun page(root: JsonElement): BrowsePage {
+        val list = root.findAllOf(listOf("sectionListRenderer", "sectionListContinuation")).firstOrNull()?.second
+        return BrowsePage(
+            title = root["header"]["musicHeaderRenderer"]["title"].runsText().ifBlank { null },
+            shelves = shelves(root, SHELF_KEYS + "gridRenderer"),
+            chips = root.findAll("chipCloudChipRenderer").mapNotNull { c ->
+                val to = c["navigationEndpoint"]["browseEndpoint"]
+                PageChip(c["text"].runsText().ifBlank { return@mapNotNull null }, MoreLink(to.str("browseId") ?: return@mapNotNull null, to.str("params")))
+            },
+            // The list's own token only: a shelf inside may have one too, for its own rows.
+            next = list["continuations"].array().firstNotNullOfOrNull { it["nextContinuationData"].str("continuation") }?.let { PageToken(it, legacy = true) }
+                ?: list["contents"].array().firstNotNullOfOrNull { it["continuationItemRenderer"]?.findAll("continuationCommand")?.firstOrNull()?.str("token") }?.let { PageToken(it) },
+        )
+    }
+
+    /** The `MPTR…` browse id of the Related tab in a `next` response. */
+    fun relatedId(root: JsonElement): String? =
+        root.findAll("browseEndpoint").firstNotNullOfOrNull { e -> e.str("browseId")?.takeIf { it.startsWith("MPTR") } }
+
+    /** A song's credits dialog. */
+    fun credits(root: JsonElement): List<CreditGroup> = root.findAll("dismissableDialogContentSectionRenderer").mapNotNull { s ->
+        val names = s["subtitle"].runsText().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val role = s["title"].runsText().trim()
+        if (role.isEmpty() || names.isEmpty()) null else CreditGroup(role, names)
     }
 
     /** Album or playlist page. */
@@ -331,15 +369,17 @@ object YtmParser {
     fun itemFeedback(r: JsonObject): ItemFeedback? {
         var notInterested: String? = null
         var dontRecommend: String? = null
+        var history: String? = null
         for (entry in r["menu"]["menuRenderer"]["items"].array()) {
             val o = entry["menuServiceItemRenderer"] ?: continue
             val token = o["serviceEndpoint"]["feedbackEndpoint"].str("feedbackToken")?.ifBlank { null } ?: continue
             when (o["icon"].str("iconType")) {
                 "NOT_INTERESTED" -> notInterested = notInterested ?: token
                 "REMOVE_CIRCLE" -> dontRecommend = dontRecommend ?: token
+                "REMOVE_FROM_HISTORY" -> history = history ?: token
             }
         }
-        return if (notInterested == null && dontRecommend == null) null else ItemFeedback(notInterested, dontRecommend)
+        return if (notInterested == null && dontRecommend == null && history == null) null else ItemFeedback(notInterested, dontRecommend, history)
     }
 
     /** A `feedback` answer: true only when YouTube says the (first) token was processed. */

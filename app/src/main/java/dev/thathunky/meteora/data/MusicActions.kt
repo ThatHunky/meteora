@@ -30,6 +30,7 @@ class MusicActions @Inject constructor(
     @AppScope private val scope: CoroutineScope,
     private val downloads: dev.thathunky.meteora.downloads.DownloadManager,
     val library: LibraryActions,
+    private val dismissals: dev.thathunky.meteora.filter.Dismissals,
 ) {
     private val pc get() = router.pc
 
@@ -158,6 +159,12 @@ class MusicActions @Inject constructor(
             return
         }
         library.setLiked(song.videoId, on) { router.local.noteLike(song.videoId, on) }
+    }
+
+    /** Takes one play out of the account's history; the row goes once YouTube says it did. */
+    fun removeFromHistory(item: MusicItem) {
+        val token = item.feedback?.removeFromHistory ?: return
+        scope.launch { if (ytm.feedback(token)) dismissals.dismiss(token) else library.fail() }
     }
 
     fun playNext(item: MusicItem) = enqueue(item, next = true)

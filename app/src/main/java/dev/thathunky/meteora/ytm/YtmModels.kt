@@ -77,8 +77,8 @@ data class LibraryToggle(val saved: Boolean, val addToken: String, val removeTok
  * entries, bound to the response they came in. They act on the whole account, so they are kept
  * in memory only: never logged, saved or shown, and [toString] says only which are present.
  */
-data class ItemFeedback(val notInterested: String?, val dontRecommendArtist: String?) {
-    override fun toString() = "ItemFeedback(notInterested=${notInterested != null}, dontRecommendArtist=${dontRecommendArtist != null})"
+data class ItemFeedback(val notInterested: String?, val dontRecommendArtist: String?, val removeFromHistory: String? = null) {
+    override fun toString() = "ItemFeedback(notInterested=${notInterested != null}, dontRecommendArtist=${dontRecommendArtist != null}, removeFromHistory=${removeFromHistory != null})"
 }
 
 /** [this] with [feedback] attached; unchanged when there is none. */
@@ -96,7 +96,32 @@ data class AlbumRef(val name: String, val browseId: String?)
 data class VideoSegment(val audioStartMs: Long, val videoStartMs: Long, val durationMs: Long)
 
 /** [more]: the page behind the shelf's "More", when there is one that can be shown. */
-data class Shelf(val title: String, val items: List<MusicItem>, val more: MoreLink? = null)
+data class Shelf(
+    val title: String,
+    val items: List<MusicItem>,
+    val more: MoreLink? = null,
+    /** Links to other pages instead of music: Explore's buttons, moods and genres. */
+    val tiles: List<PageTile> = emptyList(),
+)
+
+/** [color]: the stripe YouTube gives a mood or genre, as ARGB. */
+data class PageTile(val title: String, val link: MoreLink, val color: Long? = null)
+
+/** A filter over a page ("Energize" on Home): the same page asked for with other [MoreLink.params]. */
+data class PageChip(val title: String, val link: MoreLink)
+
+/** Any page made of shelves: Home, Explore, Related, History, a mood. [next]: more shelves. */
+data class BrowsePage(
+    val title: String?,
+    val shelves: List<Shelf>,
+    val chips: List<PageChip> = emptyList(),
+    val next: PageToken? = null,
+) {
+    operator fun plus(more: BrowsePage) = copy(shelves = shelves + more.shelves, next = more.next)
+}
+
+/** "Written by" and who: one part of a song's credits. */
+data class CreditGroup(val role: String, val names: List<String>)
 
 /** A page of the same kind can need [params] to show what was asked for (an artist's albums or singles). */
 data class MoreLink(val browseId: String, val params: String?) {

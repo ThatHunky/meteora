@@ -46,6 +46,11 @@ android {
     }
 
     buildTypes {
+        // -Pfast: the debug build with the release key, so it installs over the released app. One
+        // compile serves the tests and the phone, and there is no shrinker to wait for.
+        debug {
+            if (releaseKey != null && providers.gradleProperty("fast").isPresent) signingConfig = signingConfigs.getByName("release")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

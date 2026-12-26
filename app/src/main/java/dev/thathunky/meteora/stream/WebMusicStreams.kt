@@ -70,7 +70,7 @@ class WebMusicStreams(
                 playerFile(info.id)?.delete()
                 throw e
             }
-            Log.i(TAG, "resolved $videoId in ${SystemClock.elapsedRealtime() - t} ms: $quality → itag ${picked.itag}, ${picked.bitrate / 1000} kbps, player from $from")
+            Log.i(TAG, "resolved $videoId in ${SystemClock.elapsedRealtime() - t} ms: $quality → itag ${picked.itag}, ${picked.bitrate / 1000} kbps, loudness ${picked.loudnessDb}, player from $from")
             AudioStream(
                 videoId = videoId,
                 url = url,
@@ -80,6 +80,7 @@ class WebMusicStreams(
                 cacheKey = "$videoId/${picked.itag}",
                 quality = quality,
                 contentLength = picked.contentLength,
+                loudnessDb = picked.loudnessDb,
             ) to picked
         } catch (e: StreamException) {
             // The player may have changed under us: read it again next time.

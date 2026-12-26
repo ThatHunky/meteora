@@ -159,8 +159,6 @@
     <string name="action_fullscreen">Full screen</string>
     <string name="action_video_options">Video options</string>
     <string name="stats_for_nerds">Stats for nerds</string>
-    <string name="action_rewind">Back 10 seconds</string>
-    <string name="action_forward">Forward 10 seconds</string>
     <string name="action_exit_fullscreen">Exit full screen</string>
     <string name="video_quality">Video quality</string>
     <string name="video_quality_low">360p</string>
@@ -493,7 +491,6 @@
     <string name="theme_font_mono">Monospace</string>
     <string name="theme_font_serif">Serif titles</string>
     <string name="theme_details">Details</string>
-    <string name="theme_as_style">As the style has it</string>
     <string name="theme_corners">Corners</string>
     <string name="theme_outline">Outline</string>
     <string name="theme_shadow">Shadow</string>
@@ -501,4 +498,41 @@
     <string name="theme_reset">Reset details</string>
     <string name="theme_preview_title">Song title</string>
     <string name="theme_preview_artist">Artist · Album</string>
+
+    <!-- Player and listening (docs/player-listening-plan.md) -->
+    <string name="listening_title">Listening</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_note">Pauses the music, on the PC too.</string>
+    <string name="sleep_set">Pauses in: %1$s</string>
+    <string name="sleep_minutes">%1$d min</string>
+    <string name="sleep_end_of_track">End of track</string>
+    <string name="sleep_off">Turn off timer</string>
+    <string name="speed">Playback speed</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="equalizer_none">This phone has no equalizer</string>
+    <string name="action_related">Related</string>
+    <string name="action_credits">Song credits</string>
+    <string name="credits_none">YouTube has no credits for this song</string>
+    <string name="credits_failed">Could not load the credits</string>
+    <string name="action_close">Close</string>
+    <string name="library_history">History</string>
+    <string name="action_remove_history">Remove from history</string>
+    <string name="queue_clear">Clear queue and stop</string>
+    <string name="seek_back">Back %1$d seconds</string>
+    <string name="seek_forward">Forward %1$d seconds</string>
+    <string name="seconds_short">%1$d s</string>
+    <string name="seek_step">Seek step</string>
+    <string name="seek_step_note">How far a double tap on the full-screen picture jumps.</string>
+    <string name="data_title">Mobile data</string>
+    <string name="data_wifi_only">Stream on Wi-Fi only</string>
+    <string name="data_wifi_only_note">Without Wi-Fi only downloaded songs play on the phone.</string>
+    <string name="data_no_video">No video on mobile data</string>
+    <string name="data_no_video_note">Videos play as sound only.</string>
+    <string name="data_stopped">Stopped: streaming is set to Wi-Fi only (Settings → Playback)</string>
+    <string name="even_volume">Consistent volume</string>
+    <string name="even_volume_note">Turns loud tracks down, on the phone.</string>
+    <string name="report_plays">Count phone plays in YouTube history</string>
+    <string name="report_plays_note">Off: YouTube does not learn what the phone plays through Meteora. On: it goes into your account\'s history and shapes recommendations.</string>
+    <string name="lib_sort_played">Recently played</string>
+    <string name="lib_not_played">Not played yet</string>
 </resources>

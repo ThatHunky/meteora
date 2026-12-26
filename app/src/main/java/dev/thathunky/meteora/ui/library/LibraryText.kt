@@ -27,6 +27,7 @@ fun labelText(l: Label): String = when (l) {
         DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(l.date()).replaceFirstChar { it.titlecase(locale) }
     }
     Label.Earlier -> stringResource(R.string.lib_earlier)
+    Label.NotPlayed -> stringResource(R.string.lib_not_played)
     Label.NoAlbum -> stringResource(R.string.lib_no_album)
     Label.Various -> stringResource(R.string.lib_various)
     Label.Collections -> stringResource(R.string.downloads_collections)
@@ -44,6 +45,7 @@ fun sortChoice(s: LibrarySort, likedDefault: Boolean = false, names: Boolean = f
             LibrarySort.Album -> R.string.lib_sort_album
             LibrarySort.Count -> R.string.lib_sort_count
             LibrarySort.Size -> R.string.lib_sort_size
+            LibrarySort.Played -> R.string.lib_sort_played
         },
     ),
 )

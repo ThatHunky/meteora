@@ -774,3 +774,13 @@ Slice I, plan in `custom-themes-plan.md`. Settings → Appearance can make, edit
 - **Checked:** 385 unit tests pass (10 new). On the OP7T: a new theme from Album art, a changed accent, save, restart, export to Download, delete (back to Album art), import, changed corners seen on Home, the question when leaving with changes.
 - **Fixed on the way:** the row of theme cards stayed where it was after saving, with the new card out of sight; it scrolls to it now.
 - **Not checked:** Ukrainian, landscape, large font and TalkBack on the editor; a light theme.
+
+### Listening: history, timer, speed and the rest (2026-12-26)
+
+Slice D, plan in `player-listening-plan.md`.
+
+- **New:** History (from the Library title), Related, song credits, a sleep timer (minutes or end of track, for the PC too), playback speed and the system equalizer for phone playback, clearing the phone's queue, consistent volume, Wi-Fi-only streaming, no video on mobile data, the seek step, "Recently played" for downloads, and counting phone plays in the YouTube history, which starts **off**.
+- **Found on the phone and fixed:** the timer and speed sheets opened half way with their buttons out of sight; History stood last in a row of chips where nobody would look; the page behind Now Playing was still there for TalkBack.
+- **Checked:** 395 unit tests (10 new) and the Rust core's. On the OP7T, signed in: History, a song's credits, Related, 1.5× speed, the timer stopping at the end of a track, the equalizer opening, clearing the queue, the settings page.
+- **Not checked:** counting plays (it writes to the owner's history) and removing from it; consistent volume by ear; the mobile data rules on mobile data; the timer in minutes and on the PC; "Recently played" on a phone; Ukrainian, large font.
+- **Building:** `-Pfast` signs the debug build with the release key, so it installs over the released app without waiting for the shrinker. The PC was short of memory while this was made, and builds took about five minutes.

@@ -26,6 +26,12 @@ import kotlinx.serialization.Serializable
 /** A grid behind a shelf's "More". */
 @Serializable data class ShelfRoute(val browseId: String, val params: String?, val title: String) : Route
 
+/** A page made of shelves: History, Explore, a mood. */
+@Serializable data class PageRoute(val browseId: String, val params: String?, val title: String) : Route
+
+/** What YouTube relates to a song. */
+@Serializable data class RelatedRoute(val videoId: String, val title: String) : Route
+
 @Serializable data class ArtistRoute(val browseId: String) : Route
 
 @Serializable data object SignInRoute : Route

@@ -128,7 +128,7 @@ internal fun DownloadsList(
     val q = DownloadsQuery(group, sort, filter, query, expanded, collectionsOpen)
     val view by produceState<DownloadsView?>(null, songs, collections, q, collation) {
         value = withContext(Dispatchers.Default) {
-            DownloadsLibrary.build(songs.values, collections.values, q, collation, System.currentTimeMillis(), ZoneId.systemDefault())
+            DownloadsLibrary.build(songs.values, collections.values, q, collation, System.currentTimeMillis(), ZoneId.systemDefault(), vm.downloads.listens.all().mapValues { it.value.lastPlayedMs })
         }
     }
     val v = view ?: return

@@ -22,6 +22,7 @@ Run Gradle from **PowerShell**. From the Bash tool the Gradle client cannot reac
 ```powershell
 .\gradlew.bat :app:compileDebugKotlin --console=plain -q      # fastest check that it compiles
 .\gradlew.bat :app:assembleDebug --console=plain -q            # APK at app\build\outputs\apk\debug\app-debug.apk
+.\gradlew.bat :app:assembleDebug -Pfast --console=plain -q     # the same, signed with the release key: installs over the released app
 .\gradlew.bat :app:testDebugUnitTest --console=plain -q        # all unit tests (JVM)
 .\gradlew.bat :app:testDebugUnitTest --tests "dev.thathunky.meteora.stream.InnerTubeStreamsTest"   # one class
 adb -s <serial> install -r app\build\outputs\apk\debug\app-debug.apk
