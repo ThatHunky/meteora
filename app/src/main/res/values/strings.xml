@@ -585,6 +585,13 @@
     <string name="widget_up_next">Up next</string>
     <string name="widget_up_next_description">What plays and the songs that follow; a tap jumps to one</string>
     <string name="widget_up_next_empty">Nothing follows</string>
+    <string name="widget_starts">Quick starts</string>
+    <string name="widget_starts_description">One tap plays a playlist, album or artist you chose</string>
+    <string name="widget_starts_hint">Choose up to %1$d. They keep the order you choose them in.</string>
+    <string name="widget_starts_sign_in">Sign in to YouTube Music in the app to choose your playlists, albums and artists.</string>
+    <string name="widget_starts_unread">Could not load your library</string>
+    <string name="widget_starts_save">Save</string>
+    <string name="widget_starts_failed">Could not start it</string>
     <string name="widget_nothing">Nothing playing</string>
     <string name="widget_description">What plays, on the phone or the PC, with its controls</string>
 

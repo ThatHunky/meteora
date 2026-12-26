@@ -6,6 +6,8 @@ import dev.thathunky.meteora.domain.PlaybackState
 import dev.thathunky.meteora.domain.QueueEntry
 import dev.thathunky.meteora.domain.Track
 import dev.thathunky.meteora.domain.TrackState
+import dev.thathunky.meteora.playback.MediaNode
+import dev.thathunky.meteora.ytm.MusicItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -74,5 +76,30 @@ class WidgetModelsTest {
         assertTrue(UpNextShown.of(null).songs.isEmpty())
         // Between two songs the PC has a queue with nothing selected.
         assertTrue(UpNextShown.of(playing(songs = 4).copy(selectedIndex = -1)).songs.isEmpty())
+    }
+
+    @Test fun `tiles fill row after row`() {
+        assertEquals(listOf(0..3, 4..5), tileRows(6, 4, 2))
+        assertEquals(listOf(0..3), tileRows(6, 4, 1))
+        assertEquals(listOf(0..1, 2..3), tileRows(8, 2, 2))
+        assertTrue(tileRows(0, 4, 2).isEmpty())
+    }
+
+    @Test fun `quick starts keep the order of choosing and stop at the limit`() {
+        val a = QuickStart("playlist/PLa", "A")
+        val two = QuickStart.fixed.toggled(QuickStart.liked).toggled(a)
+        assertEquals(listOf("downloads", "search", "playlist/PLa"), two.map { it.id })
+        // Known by its id: a playlist renamed since is still the one that was chosen.
+        assertEquals(listOf("downloads", "search"), two.toggled(a.copy(title = "Renamed")).map { it.id })
+        val full = (1..QuickStart.MAX).map { QuickStart("playlist/$it") }
+        assertEquals(full, full.toggled(a))
+        assertEquals(QuickStart.MAX - 1, full.toggled(full.first()).size)
+    }
+
+    @Test fun `a tile starts what a car would`() {
+        val album = MusicItem.Album("MPREb_x", "Name", "", "cover", null)
+        assertEquals(QuickStart("album/MPREb_x", "Name", "cover"), QuickStart.of(album))
+        assertEquals(MediaNode.Album("MPREb_x"), MediaNode.parse(QuickStart.of(album).id))
+        assertEquals(MediaNode.Liked, MediaNode.parse(QuickStart.liked.id))
     }
 }

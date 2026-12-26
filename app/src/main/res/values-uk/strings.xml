@@ -594,6 +594,13 @@
     <string name="widget_up_next">Далі в черзі</string>
     <string name="widget_up_next_description">Що грає і що буде далі; торкніться пісні, щоб перейти до неї</string>
     <string name="widget_up_next_empty">Далі нічого немає</string>
+    <string name="widget_starts">Швидкий запуск</string>
+    <string name="widget_starts_description">Один дотик вмикає вибраний вами плейлист, альбом чи виконавця</string>
+    <string name="widget_starts_hint">Виберіть до %1$d. Порядок буде той, у якому ви вибирали.</string>
+    <string name="widget_starts_sign_in">Увійдіть у YouTube Music у застосунку, щоб вибрати свої плейлисти, альбоми й виконавців.</string>
+    <string name="widget_starts_unread">Не вдалося завантажити бібліотеку</string>
+    <string name="widget_starts_save">Зберегти</string>
+    <string name="widget_starts_failed">Не вдалося запустити</string>
     <string name="widget_nothing">Нічого не грає</string>
     <string name="widget_description">Що грає на телефоні чи ПК, з кнопками керування</string>
 

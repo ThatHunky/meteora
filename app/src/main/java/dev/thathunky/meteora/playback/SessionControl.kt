@@ -23,7 +23,7 @@ object SessionControl {
     }
 
     /**
-     * The service is held for a second after [block], and until [until] is true, 5 s at most: it ends
+     * The service is held for a second after [block], and until [until] is true, [untilMs] more at most: it ends
      * when nothing holds it and nothing plays, and takes the playback that was about to start with it.
      * False: the PC was not there, or [until] never came true.
      */
@@ -32,6 +32,7 @@ object SessionControl {
         router: PlaybackRouter,
         needsPc: Boolean = !router.isPhone,
         until: () -> Boolean = { true },
+        untilMs: Long = 4_000,
         block: suspend () -> Unit,
     ): Boolean = withContext(Dispatchers.Main) {
         val app = context.applicationContext
@@ -43,7 +44,7 @@ object SessionControl {
             if (needsPc) withTimeoutOrNull(4_000) { router.pc.connection.first { it is ConnectionState.Connected } } ?: return@withContext false
             block()
             delay(1_000)
-            withTimeoutOrNull(4_000) { while (!until()) delay(200); true } == true
+            withTimeoutOrNull(untilMs) { while (!until()) delay(200); true } == true
         } finally {
             controller?.release()
         }

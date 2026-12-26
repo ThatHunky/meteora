@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.PowerManager
 import android.os.SystemClock
 import android.service.quicksettings.TileService
@@ -27,6 +28,7 @@ import coil3.toBitmap
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.thathunky.meteora.MeteoraActivity
 import dev.thathunky.meteora.R
+import dev.thathunky.meteora.data.LaunchRequests
 import dev.thathunky.meteora.data.PairedPcStore
 import dev.thathunky.meteora.data.PlaybackRouter
 import dev.thathunky.meteora.domain.LikeStatus
@@ -62,6 +64,7 @@ class Widgets @Inject constructor(
     @ApplicationContext private val context: Context,
     private val router: PlaybackRouter,
     private val pcs: PairedPcStore,
+    private val starts: QuickStartStore,
 ) {
     private val manager: AppWidgetManager get() = AppWidgetManager.getInstance(context)
     private val covers = object : LruCache<String, Bitmap>(COVERS_BYTES) {
@@ -218,6 +221,64 @@ class Widgets @Inject constructor(
         }
     }
 
+    // ---- Quick starts ----
+
+    suspend fun drawQuickStarts() {
+        val ids = placed(QuickStartsWidget::class)
+        if (ids.isEmpty()) return
+        ids.forEach(::putQuickStarts)
+        if (loadMissing(ids.flatMap { id -> starts.of(id).mapNotNull { it.cover } }, TILE_PX)) ids.forEach(::putQuickStarts)
+    }
+
+    private fun putQuickStarts(id: Int) {
+        val all = starts.of(id)
+        val sizes = buildMap {
+            for ((columns, width) in listOf(2 to 130f, 3 to 200f, 4 to 270f)) for ((rows, height) in listOf(1 to 80f, 2 to 190f)) {
+                put(SizeF(width, height), quickStarts(all, columns, rows))
+            }
+        }
+        manager.updateAppWidget(id, RemoteViews(sizes))
+    }
+
+    private fun quickStarts(all: List<QuickStart>, columns: Int, rows: Int) = RemoteViews(context.packageName, R.layout.widget_quick_starts).apply {
+        removeAllViews(R.id.widget_rows)
+        tileRows(all.size, columns, rows).forEach { places ->
+            val row = RemoteViews(context.packageName, R.layout.widget_start_row)
+            row.removeAllViews(R.id.widget_row)
+            all.slice(places).forEach { row.addView(R.id.widget_row, tile(it)) }
+            addView(R.id.widget_rows, row)
+        }
+    }
+
+    private fun tile(start: QuickStart) = RemoteViews(context.packageName, R.layout.widget_start_tile).apply {
+        val icon = when (start.id) {
+            QuickStart.liked.id -> R.drawable.ic_like_on
+            QuickStart.DOWNLOADS -> R.drawable.ic_shortcut_downloads_symbol
+            QuickStart.SEARCH -> R.drawable.ic_shortcut_search_symbol
+            else -> null
+        }
+        if (icon != null) {
+            setImageViewResource(R.id.widget_tile_icon, icon)
+            setViewVisibility(R.id.widget_tile_icon, View.VISIBLE)
+        } else {
+            cover(R.id.widget_tile_cover, start.cover, TILE_PX)
+        }
+        val name = when (start.id) {
+            QuickStart.liked.id -> context.getString(R.string.library_liked)
+            QuickStart.DOWNLOADS -> context.getString(R.string.library_downloads)
+            QuickStart.SEARCH -> context.getString(R.string.nav_search)
+            else -> start.title
+        }
+        setTextViewText(R.id.widget_tile_title, name)
+        setOnClickPendingIntent(R.id.widget_tile, if (start.id == QuickStart.SEARCH) openSearch() else WidgetPress.start(context, start.id))
+    }
+
+    private fun openSearch() = PendingIntent.getActivity(
+        context, 3,
+        Intent(context, MeteoraActivity::class.java).setAction(LaunchRequests.OPEN).setData(Uri.fromParts("meteora-open", LaunchRequests.Place.Search.name.lowercase(), null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     // ---- What they share ----
 
     private fun placed(widget: KClass<out AppWidgetProvider>): IntArray = manager.getAppWidgetIds(ComponentName(context, widget.java))
@@ -282,6 +343,7 @@ class Widgets @Inject constructor(
         const val COVERS_BYTES = 8 * 1024 * 1024
         const val COVER_PX = 480
         const val ROW_PX = 120
+        const val TILE_PX = 240
         const val BAR_EVERY_MS = 5_000L
     }
 }

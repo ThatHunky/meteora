@@ -128,6 +128,30 @@
                 android:resource="@xml/widget_up_next" />
         </receiver>
 
+        <receiver
+            android:name=".widget.QuickStartsWidget"
+            android:exported="false"
+            android:label="@string/widget_starts">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_starts" />
+        </receiver>
+
+        <!-- What a quick starts widget holds. The launcher opens it; it answers only for this app's own widgets. -->
+        <activity
+            android:name=".widget.QuickStartsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/widget_starts"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Presses on the widgets. -->
         <receiver
             android:name=".widget.WidgetPress"
