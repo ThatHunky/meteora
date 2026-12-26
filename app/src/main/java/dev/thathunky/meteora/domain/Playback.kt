@@ -58,8 +58,8 @@ data class PlaybackState(
 
     fun progressAt(nowMs: Long): Double {
         val dur = track?.durationSec ?: 0.0
-        if (trackState != TrackState.Playing) return progressSec
-        val p = progressSec + (nowMs - reportedAtMs) / 1000.0 * speed
+        // A PC can report a time past the end, also while it stands still.
+        val p = if (trackState == TrackState.Playing) progressSec + (nowMs - reportedAtMs) / 1000.0 * speed else progressSec
         return if (dur > 0) p.coerceAtMost(dur) else p
     }
 

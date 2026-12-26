@@ -22,4 +22,11 @@ class FrozenStateTest {
         val s = state(TrackState.Paused)
         assertSame(s, s.frozenAt(4_000))
     }
+
+    @Test fun `the time never passes the end, playing or not`() {
+        val song = Track("v", "Song", "Artist", null, null, null, 200.0, null, LikeStatus.Unknown, false)
+        for (t in listOf(TrackState.Playing, TrackState.Paused, TrackState.Buffering)) {
+            assertEquals(200.0, state(t).copy(track = song, progressSec = 540.0).progressAt(1_000), 0.001)
+        }
+    }
 }

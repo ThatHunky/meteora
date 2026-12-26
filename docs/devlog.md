@@ -967,3 +967,10 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **Slow:** with the app closed, Liked songs takes about 10 s to sound on High quality. Some 7 s of it is preparing YouTube's signature script, which every fresh start of the app does.
 - **A limit:** with Meteora's notifications off, Android also hides the "could not start" message of a tile. Downloads with nothing downloaded then seems to do nothing.
 - **Not checked:** the movement on the Pixel; tiles for a playlist, an album or an artist; Downloads with a downloaded song; the widgets with a real PC's buttons; the texts in Ukrainian on screen.
+
+### The newer widget engine tried, and a time past the end (2026-12-27)
+
+- **Remote Compose works on the Pixel 9 Pro** in a separate trial app, since removed: it draws, its bar glides by itself, presses arrive. It still stays out of Meteora, because the calls that make a widget document are internal to Google's library. Details in `widgets-plan.md`.
+- **Found:** with the PC paused at the end of a song, the widget said 09:00 of 03:21. The PC had reported a time past the end, and the app capped it only while playing. Capped always now, which also covers the player and the media session.
+- **Checked on the Pixel:** the widget says 03:21 of 03:21; cover and title cross over there too, filmed while the app connected to the PC. 454 tests.
+- **Not checked on the Pixel:** lyric lines sliding on, as nothing was playing. Why the PC reported nine minutes was not looked into.
