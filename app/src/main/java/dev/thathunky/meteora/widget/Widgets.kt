@@ -16,6 +16,7 @@ import android.service.quicksettings.TileService
 import android.text.format.DateUtils
 import android.util.LruCache
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.media3.common.util.UnstableApi
@@ -32,14 +33,18 @@ import dev.thathunky.meteora.data.LaunchRequests
 import dev.thathunky.meteora.data.PairedPcStore
 import dev.thathunky.meteora.data.PlaybackRouter
 import dev.thathunky.meteora.domain.LikeStatus
+import dev.thathunky.meteora.domain.currentLine
 import dev.thathunky.meteora.domain.withArtSize
+import dev.thathunky.meteora.lyrics.LyricsRepository
 import dev.thathunky.meteora.playback.PlayTile
 import dev.thathunky.meteora.playback.PlayerWidget
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +70,7 @@ class Widgets @Inject constructor(
     private val router: PlaybackRouter,
     private val pcs: PairedPcStore,
     private val starts: QuickStartStore,
+    private val lyrics: LyricsRepository,
 ) {
     private val manager: AppWidgetManager get() = AppWidgetManager.getInstance(context)
     private val covers = object : LruCache<String, Bitmap>(COVERS_BYTES) {
@@ -88,7 +94,14 @@ class Widgets @Inject constructor(
         scope.launch {
             router.state.map(UpNextShown::of).distinctUntilChanged().collectLatest { drawUpNext() }
         }
+        scope.launch {
+            combine(router.state, counting, placings) { s, on, n -> Sung(NowShown.of(s), s?.track?.videoId, (s?.track?.durationSec ?: 0.0) > 0, on, n) }
+                .distinctUntilChanged().collectLatest { followLyrics(it.on) }
+        }
     }
+
+    /** What the words depend on. The length counts because LRCLIB is not asked before it is known. */
+    private data class Sung(val now: NowShown, val videoId: String?, val known: Boolean, val on: Boolean, val placings: Int)
 
     /** Counts widgets being placed, so that what ticks looks again whether there is one. */
     private val placings = MutableStateFlow(0)
@@ -111,6 +124,7 @@ class Widgets @Inject constructor(
     suspend fun drawAll() {
         drawPlayer()
         drawUpNext()
+        followLyrics(on = false)
     }
 
     /** At once, for a service that is going away. */
@@ -119,6 +133,7 @@ class Widgets @Inject constructor(
         putPlayer(p.copy(now = p.now.copy(playing = false), counting = false))
         val u = UpNextShown.of(router.state.value)
         putUpNext(u.copy(now = u.now.copy(playing = false)))
+        putLyrics(u.now.copy(playing = false), lastWords)
     }
 
     // ---- Player ----
@@ -219,6 +234,83 @@ class Widgets @Inject constructor(
             setEmptyView(R.id.widget_list, R.id.widget_empty)
             setPendingIntentTemplate(R.id.widget_list, WidgetPress.template(context, WidgetPress.JUMP))
         }
+    }
+
+    // ---- Lyrics ----
+
+    private sealed interface Words {
+        data class Lines(val shown: LinesShown) : Words
+        data class Note(val text: Int?) : Words
+    }
+
+    /** What is on the widget, for a redraw that is about something else. */
+    @Volatile private var lastWords: Words = Words.Note(R.string.widget_lyrics_waiting)
+
+    suspend fun placedLyrics() {
+        placings.value++
+        followLyrics(on = false)
+    }
+
+    /** Draws the words, and with [on] goes on doing so line after line. YouTube is asked only here: not without such a widget. */
+    private suspend fun followLyrics(on: Boolean) {
+        if (placed(LyricsWidget::class).isEmpty()) return
+        val track = router.state.value?.track
+        fun show(words: Words) {
+            lastWords = words
+            putLyrics(NowShown.of(router.state.value), words)
+        }
+        if (track == null) return show(Words.Note(R.string.widget_lyrics_waiting))
+        val found = coroutineScope {
+            // Nothing in the words' place while they are looked for, but not for the blink a kept answer takes.
+            val looking = launch { delay(150); show(Words.Note(null)) }
+            try {
+                Result.success(lyrics.lyrics(track))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            } finally {
+                looking.cancel()
+            }
+        }
+        if (loadMissing(listOfNotNull(track.artworkUrl), COVER_PX)) putLyrics(NowShown.of(router.state.value), lastWords)
+        val words = found.getOrNull()
+        val lines = words?.lines.orEmpty()
+        if (words?.synced != true || lines.isEmpty()) {
+            return show(Words.Note(if (found.isFailure) R.string.lyrics_error else if (lines.isEmpty()) R.string.lyrics_none else R.string.widget_lyrics_untimed))
+        }
+        var shown = -2
+        while (true) {
+            val s = router.state.value ?: return
+            if (s.track?.videoId != track.videoId) return
+            val at = (s.progressAt(SystemClock.elapsedRealtime()) * 1000).toLong()
+            val line = currentLine(lines, at)
+            if (line != shown) show(Words.Lines(LinesShown.of(lines, line)))
+            shown = line
+            if (!on) return
+            delay(untilNextLineMs(lines, line, at, s.speed))
+        }
+    }
+
+    private fun putLyrics(now: NowShown, words: Words): Boolean = put(LyricsWidget::class) {
+        /** [around]: how many lines beside the one being sung have room. */
+        fun views(around: Int) = RemoteViews(context.packageName, R.layout.widget_lyrics).apply {
+            now(now)
+            val lines = (words as? Words.Lines)?.shown
+            fun line(id: Int, text: String?, room: Boolean) {
+                setTextViewText(id, text.orEmpty())
+                setViewVisibility(id, if (room && text != null) View.VISIBLE else View.GONE)
+            }
+            line(R.id.widget_lyrics_before, lines?.before, around >= 2)
+            line(R.id.widget_lyrics_line, lines?.line ?: (words as? Words.Note)?.text?.let(context::getString).orEmpty(), true)
+            line(R.id.widget_lyrics_after, lines?.after?.getOrNull(0), around >= 1)
+            line(R.id.widget_lyrics_after2, lines?.after?.getOrNull(1), around >= 3)
+            line(R.id.widget_lyrics_after3, lines?.after?.getOrNull(2), around >= 4)
+            // What the app says is not a line of the song.
+            setTextViewTextSize(R.id.widget_lyrics_line, TypedValue.COMPLEX_UNIT_SP, if (lines != null) 20f else 16f)
+            setColor(R.id.widget_lyrics_line, "setTextColor", if (lines != null) R.color.widget_accent else R.color.widget_text_soft)
+        }
+        RemoteViews(mapOf(SizeF(170f, 90f) to views(1), SizeF(170f, 190f) to views(2), SizeF(170f, 240f) to views(3), SizeF(170f, 280f) to views(4)))
     }
 
     // ---- Quick starts ----

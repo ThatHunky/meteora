@@ -592,6 +592,14 @@
     <string name="widget_starts_unread">Could not load your library</string>
     <string name="widget_starts_save">Save</string>
     <string name="widget_starts_failed">Could not start it</string>
+    <string name="widget_lyrics">Lyrics</string>
+    <string name="widget_lyrics_description">The line being sung, with the ones around it</string>
+    <string name="widget_lyrics_waiting">Lyrics show here while a song plays</string>
+    <string name="widget_lyrics_untimed">The lyrics of this song have no times</string>
+    <string name="widget_sample_before">The line before</string>
+    <string name="widget_sample_line">The line being sung</string>
+    <string name="widget_sample_after">The line after</string>
+    <string name="widget_sample_playlist">Playlist</string>
     <string name="widget_nothing">Nothing playing</string>
     <string name="widget_description">What plays, on the phone or the PC, with its controls</string>
 

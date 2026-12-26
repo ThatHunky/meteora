@@ -2,6 +2,7 @@ package dev.thathunky.meteora.widget
 
 import dev.thathunky.meteora.companion.RepeatMode
 import dev.thathunky.meteora.domain.LikeStatus
+import dev.thathunky.meteora.domain.LyricLine
 import dev.thathunky.meteora.domain.PlaybackState
 import dev.thathunky.meteora.domain.QueueEntry
 import dev.thathunky.meteora.domain.Track
@@ -101,5 +102,23 @@ class WidgetModelsTest {
         assertEquals(QuickStart("album/MPREb_x", "Name", "cover"), QuickStart.of(album))
         assertEquals(MediaNode.Album("MPREb_x"), MediaNode.parse(QuickStart.of(album).id))
         assertEquals(MediaNode.Liked, MediaNode.parse(QuickStart.liked.id))
+    }
+
+    private val lines = listOf(LyricLine(1_000, "one"), LyricLine(4_000, " "), LyricLine(9_000, "three"))
+
+    @Test fun `the lines around the one being sung`() {
+        assertEquals(LinesShown("", "♪", listOf("one", "♪", "three")), LinesShown.of(lines, -1))
+        assertEquals(LinesShown("", "one", listOf("♪", "three")), LinesShown.of(lines, 0))
+        // A line without words is music, not a hole.
+        assertEquals(LinesShown("one", "♪", listOf("three")), LinesShown.of(lines, 1))
+        assertEquals(LinesShown("♪", "three", emptyList()), LinesShown.of(lines, 2))
+    }
+
+    @Test fun `the next line is waited for, but a seek is seen within a second`() {
+        assertEquals(300, untilNextLineMs(lines, 0, 3_700, 1f))
+        assertEquals(150, untilNextLineMs(lines, 0, 3_700, 2f))
+        assertEquals(1_000, untilNextLineMs(lines, 1, 4_000, 1f))
+        assertEquals(1_000, untilNextLineMs(lines, 2, 9_500, 1f))
+        assertEquals(50, untilNextLineMs(lines, 0, 4_100, 1f))
     }
 }

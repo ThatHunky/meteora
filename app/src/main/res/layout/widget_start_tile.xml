@@ -36,6 +36,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:gravity="center_horizontal"
-        android:text="@string/widget_sample_title"
+        android:text="@string/widget_sample_playlist"
         android:textSize="12sp" />
 </LinearLayout>

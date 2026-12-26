@@ -601,6 +601,14 @@
     <string name="widget_starts_unread">Не вдалося завантажити бібліотеку</string>
     <string name="widget_starts_save">Зберегти</string>
     <string name="widget_starts_failed">Не вдалося запустити</string>
+    <string name="widget_lyrics">Текст пісні</string>
+    <string name="widget_lyrics_description">Рядок, який зараз співають, і сусідні</string>
+    <string name="widget_lyrics_waiting">Текст з’явиться тут, коли гратиме пісня</string>
+    <string name="widget_lyrics_untimed">Текст цієї пісні без часових міток</string>
+    <string name="widget_sample_before">Попередній рядок</string>
+    <string name="widget_sample_line">Рядок, який зараз співають</string>
+    <string name="widget_sample_after">Наступний рядок</string>
+    <string name="widget_sample_playlist">Плейлист</string>
     <string name="widget_nothing">Нічого не грає</string>
     <string name="widget_description">Що грає на телефоні чи ПК, з кнопками керування</string>
 
