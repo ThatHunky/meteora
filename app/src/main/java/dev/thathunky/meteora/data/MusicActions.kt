@@ -103,6 +103,15 @@ class MusicActions @Inject constructor(
         }
     }
 
+    /** "Play … on Meteora": the best match; with no words, whatever was playing goes on. */
+    fun playSearch(query: String) {
+        if (query.isBlank()) return router.send(Command.Play)
+        scope.launch {
+            val r = runCatching { ytm.search(query) }.getOrNull() ?: return@launch
+            (r.top ?: r.items.firstOrNull())?.let(::play)
+        }
+    }
+
     fun playCollectionTrack(playlistId: String, videoId: String) {
         if (playOffline(playlistId, videoId)) return
         router.play(PlayIntent.Collection(playlistId, videoId))

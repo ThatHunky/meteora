@@ -40,6 +40,9 @@ class StreamResolver @Inject constructor(
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
     private val innerTube = InnerTubeStreams(youtube)
+
+    suspend fun captionTracks(videoId: String): List<CaptionTrack> = innerTube.captionTracks(videoId)
+    suspend fun captionLines(track: CaptionTrack): List<CaptionLine> = innerTube.captionLines(track)
     val webMusic = WebMusicStreams(youtube, auth, solver, context.cacheDir)
     val ytDlp = YtDlpStreams(context)
 

@@ -107,6 +107,7 @@ fun VideoPanel(modifier: Modifier = Modifier, vm: VideoViewModel = hiltViewModel
         VideoSurface(vm, fullscreen = false, onPicture = { picture = it })
         if (!picture) MLoading()
         NerdStatsOverlay(vm, Modifier.align(Alignment.TopStart).padding(12.dp))
+        CaptionsOverlay(vm, Modifier.align(Alignment.BottomCenter).padding(12.dp))
         // Shown while the menu is open too: the menu lives in here and would vanish with it.
         // White on a scrim, as in full screen: these sit on the picture, not on a surface of the look.
         AnimatedVisibility(controls || menu, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {

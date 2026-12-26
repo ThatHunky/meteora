@@ -140,6 +140,7 @@ fun FullscreenVideo(s: PlaybackState, player: PlayerViewModel, vm: VideoViewMode
     ) {
         VideoSurface(vm, fullscreen = true)
         NerdStatsOverlay(vm, Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(start = 24.dp, top = 64.dp))
+        CaptionsOverlay(vm, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 48.dp, vertical = if (controls) 88.dp else 24.dp), large = true)
         // Shown while the menu is open too: the menu lives in here and would vanish with it.
         AnimatedVisibility(controls || menu, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))))) {

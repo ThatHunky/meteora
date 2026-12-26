@@ -191,6 +191,8 @@ dependencies {
     }
 
     implementation(libs.coil.compose)
+    // Media3 speaks ListenableFuture.
+    implementation(libs.coroutines.guava)
     implementation(libs.coil.network.okhttp)
     implementation(libs.material.kolor)
     implementation(libs.reorderable)

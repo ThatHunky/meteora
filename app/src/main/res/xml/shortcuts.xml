@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/nav_search">
+        <intent
+            android:action="dev.thathunky.meteora.OPEN"
+            android:data="meteora-open:search"
+            android:targetClass="dev.thathunky.meteora.MainActivity"
+            android:targetPackage="dev.thathunky.meteora" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="library"
+        android:icon="@drawable/ic_shortcut_library"
+        android:shortcutShortLabel="@string/nav_library">
+        <intent
+            android:action="dev.thathunky.meteora.OPEN"
+            android:data="meteora-open:library"
+            android:targetClass="dev.thathunky.meteora.MainActivity"
+            android:targetPackage="dev.thathunky.meteora" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="downloads"
+        android:icon="@drawable/ic_shortcut_downloads"
+        android:shortcutShortLabel="@string/library_downloads">
+        <intent
+            android:action="dev.thathunky.meteora.OPEN"
+            android:data="meteora-open:downloads"
+            android:targetClass="dev.thathunky.meteora.MainActivity"
+            android:targetPackage="dev.thathunky.meteora" />
+    </shortcut>
+</shortcuts>

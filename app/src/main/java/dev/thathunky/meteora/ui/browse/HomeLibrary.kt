@@ -282,6 +282,8 @@ fun LibraryScreen(
     onNewPlaylist: () -> Unit,
     onHistory: () -> Unit,
     bottomPadding: Dp,
+    openTab: Int? = null,
+    onTabOpened: () -> Unit = {},
     vm: LibraryViewModel = hiltViewModel(),
 ) {
     val signedIn by vm.signedIn.collectAsStateWithLifecycle()
@@ -290,6 +292,12 @@ fun LibraryScreen(
         return
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openTab) {
+        if (openTab != null) {
+            tab = openTab
+            onTabOpened()
+        }
+    }
     val liked by vm.liked.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val likedMore by vm.likedMore.collectAsStateWithLifecycle()
@@ -314,6 +322,7 @@ fun LibraryScreen(
             7 to R.string.library_podcasts,
             8 to R.string.library_uploads,
             2 to R.string.library_downloads,
+            DEVICE_TAB to R.string.library_device,
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = look.screenPadding, vertical = 8.dp),
@@ -323,6 +332,10 @@ fun LibraryScreen(
         }
         if (tab == 2) {
             dev.thathunky.meteora.ui.downloads.DownloadsTab(bottomPadding)
+            return@Column
+        }
+        if (tab == DEVICE_TAB) {
+            dev.thathunky.meteora.ui.library.DeviceTab(bottomPadding)
             return@Column
         }
         if (tab > 2) {
@@ -391,3 +404,7 @@ private fun SignInPrompt(onSignIn: () -> Unit) {
         MButton(stringResource(R.string.signin_action), onSignIn)
     }
 }
+
+/** Library's tabs are saved by number; the account's sections take 3 and up. */
+private const val DEVICE_TAB = 100
+const val DOWNLOADS_TAB = 2

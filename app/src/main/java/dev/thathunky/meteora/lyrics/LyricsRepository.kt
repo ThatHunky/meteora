@@ -24,7 +24,7 @@ fun interface LyricsSource {
 
 /** YouTube's own lyrics: the lyrics id from `next`, then the lyrics browse. */
 class YouTubeLyrics @Inject constructor(private val ytm: YtmClient) : LyricsSource {
-    override suspend fun find(track: Track): Lyrics? = ytm.lyricsId(track.videoId)?.let { ytm.lyrics(it) }
+    override suspend fun find(track: Track): Lyrics? = if (dev.thathunky.meteora.library.DeviceFiles.isDevice(track.videoId)) null else ytm.lyricsId(track.videoId)?.let { ytm.lyrics(it) }
 }
 
 /**

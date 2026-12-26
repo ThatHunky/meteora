@@ -800,3 +800,11 @@ Slice F, plan in `podcasts-uploads-plan.md`.
 - **New:** podcast shows and episodes as such (page, search filters, Library, details, go to podcast); episodes go on where they were left on this phone and can have their pauses skipped; the account's own uploads in Library, a button to upload a file; choosing which of the account's channels to act as.
 - **Checked:** 403 unit tests (5 new), a debug build.
 - **Not checked:** anything on a phone yet: the test phone was busy with other work. Uploading is written from how the web player does it and has never been run, because it changes the account. Whether uploads play signed in, and acting as another channel, are not known to work.
+
+### Outside the app, device files, captions (2026-12-26)
+
+Plan in `outside-app-plan.md`.
+
+- **New:** a home-screen widget and a Quick Settings tile, launcher shortcuts, "play … on Meteora", a browse tree for Android Auto, Library → Device files, captions on videos.
+- **Checked:** 408 unit tests (5 new), a debug build. Captions of two public videos were read from the PC with the same call the app makes.
+- **Not checked:** anything on a phone yet, Android Auto, voice.

@@ -43,6 +43,7 @@ import javax.inject.Inject
 class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var router: PlaybackRouter
+    @Inject lateinit var launches: dev.thathunky.meteora.data.LaunchRequests
 
     private var controller: ListenableFuture<MediaController>? = null
     private val notificationPermission =
@@ -51,6 +52,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Not again when the activity is made anew.
+        if (savedInstanceState == null) launches.take(intent)
         setContent {
             val vm: ShellViewModel = hiltViewModel()
             val seed by vm.albumSeed.collectAsStateWithLifecycle()
@@ -82,6 +85,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        launches.take(intent)
     }
 
     override fun onStart() {

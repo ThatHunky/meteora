@@ -30,6 +30,7 @@ class ShellViewModel @Inject constructor(
     private val ytmAuth: dev.thathunky.meteora.ytm.YtmAuthStore,
     private val quality: dev.thathunky.meteora.stream.StreamQualityStore,
     private val autoplayStore: dev.thathunky.meteora.playback.AutoplayStore,
+    val launches: dev.thathunky.meteora.data.LaunchRequests,
 ) : ViewModel() {
     val autoplay: StateFlow<Boolean> = autoplayStore.enabled
     fun setAutoplay(on: Boolean) = autoplayStore.set(on)

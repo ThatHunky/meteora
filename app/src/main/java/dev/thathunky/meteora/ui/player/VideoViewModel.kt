@@ -1,19 +1,26 @@
 package dev.thathunky.meteora.ui.player
 
+import android.content.Context
 import android.view.View
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.thathunky.meteora.data.PlaybackRouter
 import dev.thathunky.meteora.data.PlaybackTarget
 import dev.thathunky.meteora.playback.NerdStats
+import dev.thathunky.meteora.stream.CaptionLine
+import dev.thathunky.meteora.stream.CaptionTrack
+import dev.thathunky.meteora.stream.Captions
+import dev.thathunky.meteora.stream.StreamResolver
 import dev.thathunky.meteora.stream.VideoQuality
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -25,7 +32,45 @@ import kotlinx.coroutines.flow.stateIn
  */
 @UnstableApi
 @HiltViewModel
-class VideoViewModel @Inject constructor(private val router: PlaybackRouter) : ViewModel() {
+class VideoViewModel @Inject constructor(
+    private val router: PlaybackRouter,
+    private val streams: StreamResolver,
+    @ApplicationContext context: Context,
+) : ViewModel() {
+    private val prefs = context.getSharedPreferences("captions", Context.MODE_PRIVATE)
+
+    /** The captions' language ([CaptionTrack.key]), kept for the next videos too; null: off. */
+    private val _captionKey = MutableStateFlow(prefs.getString("track", null))
+    val captionKey: StateFlow<String?> = _captionKey.asStateFlow()
+
+    /** The languages of the video on screen; null until known. */
+    private val _captionTracks = MutableStateFlow<Pair<String, List<CaptionTrack>>?>(null)
+    val captionTracks: StateFlow<Pair<String, List<CaptionTrack>>?> = _captionTracks.asStateFlow()
+    private var lines: Pair<CaptionTrack, List<CaptionLine>>? = null
+
+    fun setCaptions(key: String?) {
+        prefs.edit().putString("track", key).apply()
+        _captionKey.value = key
+    }
+
+    /** Asks for the languages once per video: when captions are on, or when the menu opens. */
+    suspend fun loadCaptionTracks() {
+        val id = router.local.pictureNow()?.videoId ?: return
+        if (_captionTracks.value?.first == id) return
+        runCatching { streams.captionTracks(id) }.onSuccess { _captionTracks.value = id to it }
+    }
+
+    /** The words at this moment, or null. Call again and again while the picture shows. */
+    suspend fun captionNow(): String? {
+        val key = _captionKey.value ?: return null
+        val plan = router.local.pictureNow() ?: return null
+        loadCaptionTracks()
+        val track = Captions.pick(_captionTracks.value?.takeIf { it.first == plan.videoId }?.second.orEmpty(), key) ?: return null
+        // A failed read counts as empty for this video, or it would be asked again several times a second.
+        if (lines?.first != track) lines = track to runCatching { streams.captionLines(track) }.getOrDefault(emptyList())
+        return Captions.at(lines!!.second, player.currentPosition + plan.offsetMs)
+    }
+
 
     private val phone = router.target.map { it == PlaybackTarget.Phone }.distinctUntilChanged()
     private val mode = router.state.map { it?.videoMode == true }.distinctUntilChanged()

@@ -34,6 +34,7 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import dev.thathunky.meteora.stream.VideoQuality
+import dev.thathunky.meteora.library.DeviceFiles
 import dev.thathunky.meteora.ytm.VideoSegment
 import java.io.IOException
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -215,7 +216,7 @@ class LocalEngine @Inject constructor(
             if (spec.uri.scheme == VIDEO_SCHEME) return@Factory resolveVideo(spec)
             if (spec.uri.scheme != SCHEME) return@Factory spec
             val id = spec.uri.host ?: return@Factory spec
-            downloadedFile(id)?.let { return@Factory spec.buildUpon().setUri(Uri.parse(it)).setKey(null).build() }
+            (dev.thathunky.meteora.library.DeviceFiles.uri(id)?.toString() ?: downloadedFile(id))?.let { return@Factory spec.buildUpon().setUri(Uri.parse(it)).setKey(null).build() }
             // Runs on ExoPlayer's loader thread, so blocking is fine. The tier is fixed at the
             // first open: a later open (seek, stall) of another format would mix two files' bytes.
             val q = pinned.getOrPut(id) { resolver.quality.current() }
@@ -775,6 +776,7 @@ class LocalEngine @Inject constructor(
 
     /** Resolves the stream ahead, except for a downloaded song: it plays from its file, with no /player call. */
     private fun warmUnlessDownloaded(videoId: String) {
+        if (DeviceFiles.isDevice(videoId)) return
         if (downloads.index.songs.value[videoId]?.state != dev.thathunky.meteora.downloads.DownloadState.Done) resolver.warm(videoId)
     }
 
@@ -1047,7 +1049,7 @@ class LocalEngine @Inject constructor(
     }
 
     private fun rate(target: LikeStatus) {
-        val id = _player?.currentMediaItem?.mediaId ?: return
+        val id = _player?.currentMediaItem?.mediaId?.takeIf { !DeviceFiles.isDevice(it) } ?: return
         val now = likes[id] ?: LikeStatus.Indifferent
         val next = if (now == target) LikeStatus.Indifferent else target
         likes[id] = next
@@ -1065,6 +1067,9 @@ class LocalEngine @Inject constructor(
             }
         }
     }
+
+    /** The video whose picture is on screen now, for its captions. Main thread. */
+    fun pictureNow(): VideoPlan? = _player?.currentMediaItem?.toLocalSong()?.takeIf(::withPicture)?.videoPlan
 
     fun pause() = handle(Command.Pause)
 
@@ -1121,7 +1126,7 @@ class LocalEngine @Inject constructor(
                 artistChannelId = song.artistId,
                 durationSec = durationMs?.div(1000.0) ?: song.durationSec,
                 artworkUrl = song.artworkUrl,
-                like = likes[song.videoId] ?: LikeStatus.Indifferent,
+                like = likes[song.videoId] ?: if (DeviceFiles.isDevice(song.videoId)) LikeStatus.Unknown else LikeStatus.Indifferent,
                 isLive = false,
             ),
             queue = (0 until p.mediaItemCount).map { i ->

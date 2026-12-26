@@ -97,7 +97,8 @@ class PlaybackRouter @Inject constructor(
                     val wasPlaying = s.isPlaying
                     val position = s.progressAt(android.os.SystemClock.elapsedRealtime())
                     local.pause()
-                    if (!wasPlaying) return@launch
+                    // A file of the phone's own stays here.
+                    if (!wasPlaying || dev.thathunky.meteora.library.DeviceFiles.isDevice(track.videoId)) return@launch
                     // The PC can't take our queue; play the track in its original context (or its radio).
                     val connected = withTimeoutOrNull(6_000) { pc.connection.first { it is ConnectionState.Connected } }
                     if (connected == null) return@launch

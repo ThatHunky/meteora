@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import dev.thathunky.meteora.R
 import dev.thathunky.meteora.playback.NerdStats
+import dev.thathunky.meteora.stream.Captions
 import dev.thathunky.meteora.stream.VideoQuality
 import kotlinx.coroutines.delay
 
@@ -38,6 +39,9 @@ import kotlinx.coroutines.delay
 fun VideoOptionsButton(vm: VideoViewModel, open: Boolean, onOpenChange: (Boolean) -> Unit, tint: Color, modifier: Modifier = Modifier) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     var quality by remember(open) { mutableStateOf(vm.quality()) }
+    val captions by vm.captionTracks.collectAsStateWithLifecycle()
+    val captionKey by vm.captionKey.collectAsStateWithLifecycle()
+    LaunchedEffect(open) { if (open) vm.loadCaptionTracks() }
     IconButton(onClick = { onOpenChange(true) }, modifier) {
         Icon(Icons.Outlined.Settings, stringResource(R.string.action_video_options), tint = tint)
         DropdownMenu(expanded = open, onDismissRequest = { onOpenChange(false) }) {
@@ -51,6 +55,21 @@ fun VideoOptionsButton(vm: VideoViewModel, open: Boolean, onOpenChange: (Boolean
                         onOpenChange(false)
                     },
                 )
+            }
+            val tracks = captions?.second.orEmpty()
+            if (tracks.isNotEmpty()) {
+                HorizontalDivider()
+                val chosen = Captions.pick(tracks, captionKey)
+                (listOf(null) + tracks).forEach { t ->
+                    DropdownMenuItem(
+                        text = { Text(if (t == null) stringResource(R.string.captions_off) else stringResource(R.string.captions_in, t.name)) },
+                        trailingIcon = { if (t == chosen) Icon(Icons.Filled.Check, null) },
+                        onClick = {
+                            vm.setCaptions(t?.key)
+                            onOpenChange(false)
+                        },
+                    )
+                }
             }
             HorizontalDivider()
             DropdownMenuItem(
@@ -70,6 +89,30 @@ private fun VideoQuality.label() = when (this) {
     VideoQuality.Normal -> R.string.video_quality_normal
     VideoQuality.High -> R.string.video_quality_high
     VideoQuality.Highest -> R.string.video_quality_highest
+}
+
+/** The captions, white on a scrim at the foot of the picture. */
+@UnstableApi
+@Composable
+fun CaptionsOverlay(vm: VideoViewModel, modifier: Modifier = Modifier, large: Boolean = false) {
+    val key by vm.captionKey.collectAsStateWithLifecycle()
+    if (key == null) return
+    var text by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(key) {
+        while (true) {
+            text = vm.captionNow()
+            delay(150)
+        }
+    }
+    val t = text ?: return
+    Text(
+        t,
+        modifier.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+        color = Color.White,
+        fontSize = if (large) 18.sp else 14.sp,
+        lineHeight = if (large) 24.sp else 18.sp,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    )
 }
 
 /**

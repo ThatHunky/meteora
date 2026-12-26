@@ -171,6 +171,7 @@ import dev.thathunky.meteora.companion.RepeatMode
 import dev.thathunky.meteora.data.ConnectionState
 import dev.thathunky.meteora.domain.LikeStatus
 import dev.thathunky.meteora.domain.PlaybackState
+import dev.thathunky.meteora.library.DeviceFiles
 import dev.thathunky.meteora.domain.TrackState
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -635,7 +636,7 @@ private fun FullPlayer(
             // In Terminal the words that do not fit turn into icons, Queue last.
             ActionRow(
                 listOf(
-                    RowAction(priority = 2) { dev.thathunky.meteora.ui.downloads.TrackDownloadButton(track) },
+                    RowAction(priority = 2) { if (!DeviceFiles.isDevice(track.videoId)) dev.thathunky.meteora.ui.downloads.TrackDownloadButton(track) },
                     RowAction(priority = 1) { LyricsButton(onClick = { showLyrics = true }) },
                     RowAction(priority = 0) {
                         MIconButton(
@@ -696,7 +697,7 @@ private fun FullPlayer(
         val name = stringResource(R.string.queue)
         QueueSheet(s, vm, onDismiss = { showQueue = false }, onClear = if (connection == ConnectionState.Local) ({ showQueue = false; vm.clearQueue() }) else null, onSave = { ids ->
             showQueue = false
-            links.saveToPlaylist(ids, name)
+            links.saveToPlaylist(ids.filterNot(DeviceFiles::isDevice), name)
         })
     }
 }
@@ -715,21 +716,23 @@ private fun TrackMenu(
     val context = LocalContext.current
     val sleep by vm.sleep.state.collectAsStateWithLifecycle()
     val equalizer = rememberEqualizer(vm)
+    // A file on the phone: YouTube has no page, radio or link for it.
+    val device = DeviceFiles.isDevice(track.videoId)
     var open by remember { mutableStateOf(false) }
     Box {
         MIconButton(Icons.Outlined.MoreVert, stringResource(R.string.action_more), onClick = { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
+            if (!device) DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_radio)) },
                 leadingIcon = { Icon(Icons.Outlined.Radio, null) },
                 onClick = { open = false; links.radio(track.videoId) },
             )
-            DropdownMenuItem(
+            if (!device) DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_save_to_playlist)) },
                 leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAddCheck, null) },
                 onClick = { open = false; links.saveToPlaylist(listOf(track.videoId), track.title) },
             )
-            DropdownMenuItem(
+            if (!device) DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_share)) },
                 leadingIcon = { Icon(Icons.Outlined.Share, null) },
                 onClick = {
@@ -751,12 +754,12 @@ private fun TrackMenu(
                     onClick = { open = false; links.openArtist(id) },
                 )
             }
-            DropdownMenuItem(
+            if (!device) DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_related)) },
                 leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null) },
                 onClick = { open = false; links.related(track.videoId, track.title) },
             )
-            DropdownMenuItem(
+            if (!device) DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_credits)) },
                 leadingIcon = { Icon(Icons.Outlined.Info, null) },
                 onClick = { open = false; links.credits(track.videoId, track.title) },

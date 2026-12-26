@@ -24,7 +24,7 @@ class PlayReporter @Inject constructor(
     }
 
     fun progress(videoId: String, positionMs: Long, durationMs: Long) {
-        if (!settings.reportPlays.on.value || reported == videoId || !heardEnough(positionMs, durationMs)) return
+        if (!settings.reportPlays.on.value || dev.thathunky.meteora.library.DeviceFiles.isDevice(videoId) || reported == videoId || !heardEnough(positionMs, durationMs)) return
         reported = videoId
         scope.launch {
             // Never the address or the answer: they carry the account's tokens.

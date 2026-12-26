@@ -72,7 +72,9 @@ import dev.thathunky.meteora.ui.components.MeteoraNavBar
 import dev.thathunky.meteora.ui.components.NavItem
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.data.ConnectionState
+import dev.thathunky.meteora.data.LaunchRequests
 import dev.thathunky.meteora.data.LibraryActions
+import dev.thathunky.meteora.ui.browse.DOWNLOADS_TAB
 import dev.thathunky.meteora.data.PlaylistActions
 import dev.thathunky.meteora.ui.playlist.EditPlaylistScreen
 import dev.thathunky.meteora.ui.playlist.PlaylistPrompts
@@ -211,6 +213,24 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         }
     }
 
+    // A launcher shortcut, or "play …" said to the phone.
+    val launch by vm.launches.place.collectAsStateWithLifecycle()
+    val spoken by vm.launches.query.collectAsStateWithLifecycle()
+    var libraryTab by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(launch) {
+        val place = launch ?: return@LaunchedEffect
+        val route = if (place == LaunchRequests.Place.Search) SearchRoute else LibraryRoute
+        tabIndex = tabs.indexOfFirst { it.route == route }
+        stacks[tabIndex].let { s -> while (s.size > 1) s.removeAt(s.lastIndex) }
+        if (place == LaunchRequests.Place.Downloads) libraryTab = DOWNLOADS_TAB
+        playerExpanded = false
+        vm.launches.place.value = null
+    }
+    LaunchedEffect(spoken) {
+        spoken?.let(actions::playSearch)
+        vm.launches.query.value = null
+    }
+
     // Back on another tab's first page goes to Home, as in the official app, instead of leaving.
     BackHandler(enabled = tabIndex != 0 && backStack.size == 1 && !playerExpanded) { tabIndex = 0 }
 
@@ -233,6 +253,8 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                 onNewPlaylist = { playlists.create() },
                 onHistory = { push(PageRoute(HISTORY, null, historyTitle)) },
                 bottomPadding = contentBottom,
+                openTab = libraryTab,
+                onTabOpened = { libraryTab = null },
             )
         }
         entry<DownloadsRoute> { dev.thathunky.meteora.ui.downloads.DownloadsScreen(contentBottom) }

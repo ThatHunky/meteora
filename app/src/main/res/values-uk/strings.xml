@@ -575,4 +575,15 @@
     <string name="upload_format">YouTube Music приймає лише MP3, M4A, WMA, FLAC та OGG</string>
     <string name="upload_big">Файл порожній або більший за 300 МБ</string>
     <string name="upload_refused">YouTube не прийняв файл</string>
+
+    <!-- Outside the app, device files, captions (docs/outside-app-plan.md) -->
+    <string name="library_device">Файли на телефоні</string>
+    <string name="device_ask">Слухай музику, що є на цьому телефоні</string>
+    <string name="device_allow">Дозволити доступ до музики</string>
+    <string name="device_empty">На телефоні немає музики</string>
+    <string name="device_pc">ПК не може відтворити файли з телефона. Спершу перемкни відтворення на телефон.</string>
+    <string name="captions_off">Без субтитрів</string>
+    <string name="captions_in">Субтитри: %1$s</string>
+    <string name="widget_nothing">Нічого не грає</string>
+    <string name="widget_description">Що грає на телефоні чи ПК, з кнопками відтворення, далі й назад</string>
 </resources>

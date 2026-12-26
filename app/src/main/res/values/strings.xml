@@ -566,4 +566,15 @@
     <string name="upload_format">YouTube Music takes MP3, M4A, WMA, FLAC and OGG only</string>
     <string name="upload_big">The file is empty or over 300 MB</string>
     <string name="upload_refused">YouTube did not take the file</string>
+
+    <!-- Outside the app, device files, captions (docs/outside-app-plan.md) -->
+    <string name="library_device">Device files</string>
+    <string name="device_ask">Play the music files on this phone</string>
+    <string name="device_allow">Allow access to music</string>
+    <string name="device_empty">No music files on this phone</string>
+    <string name="device_pc">The PC cannot play files from this phone. Switch playback to the phone first.</string>
+    <string name="captions_off">Captions off</string>
+    <string name="captions_in">Captions: %1$s</string>
+    <string name="widget_nothing">Nothing playing</string>
+    <string name="widget_description">What plays, on the phone or the PC, with play, next and previous</string>
 </resources>

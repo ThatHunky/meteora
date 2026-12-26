@@ -88,6 +88,14 @@ class InnerTubeStreams(private val http: OkHttpClient) {
         stream
     }
 
+    /** The languages [videoId] has captions in. */
+    suspend fun captionTracks(videoId: String): List<CaptionTrack> = withContext(Dispatchers.IO) { Captions.tracks(player(videoId, visitor())) }
+
+    suspend fun captionLines(track: CaptionTrack): List<CaptionLine> = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(track.url + "&fmt=json3").header("User-Agent", USER_AGENT).build()
+        http.newCall(req).execute().use { if (!it.isSuccessful) throw StreamException("captions HTTP ${it.code}") else Captions.lines(it.body.string()) }
+    }
+
     /** Fetch the visitor id (and open the connection to youtube.com) before the first track needs it. */
     suspend fun warmUp() {
         withContext(Dispatchers.IO) { visitor() }

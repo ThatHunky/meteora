@@ -38,6 +38,7 @@ class ListenLog(private val store: ListenStore, private val scope: CoroutineScop
 
     /** The phone left [song] at [positionMs]; [byUser]: by Next (or a tap elsewhere), not by reaching the end. */
     fun left(song: LocalSong, positionMs: Long, byUser: Boolean) {
+        if (dev.thathunky.meteora.library.DeviceFiles.isDevice(song.videoId)) return
         val outcome = ListenRules.outcome(positionMs, (song.durationSec * 1000).toLong(), byUser)
         if (outcome == ListenOutcome.Nothing) return
         val now = System.currentTimeMillis()

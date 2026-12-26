@@ -45,6 +45,8 @@ class RemotePlayer(private val repo: PlayerRepository) : SimpleBasePlayer(Looper
             COMMAND_SEEK_TO_PREVIOUS,
             COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             COMMAND_SEEK_TO_MEDIA_ITEM,
+            // Never reaches this player: the service turns it into a command for the PC.
+            COMMAND_SET_MEDIA_ITEM,
             COMMAND_SET_REPEAT_MODE,
             COMMAND_SET_SHUFFLE_MODE,
             COMMAND_GET_CURRENT_MEDIA_ITEM,
