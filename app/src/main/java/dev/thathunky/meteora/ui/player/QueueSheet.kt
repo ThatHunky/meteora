@@ -72,6 +72,7 @@ fun QueueSheet(s: PlaybackState, vm: PlayerViewModel, onDismiss: () -> Unit) {
     // Local copy so the list moves under the finger; re-synced from every PC update.
     var items by remember { mutableStateOf(s.queue.withIndex().toList()) }
     var dragFrom by remember { mutableStateOf<IndexedValue<QueueEntry>?>(null) }
+    var queueAtDrag by remember { mutableStateOf<List<QueueEntry>>(emptyList()) }
     LaunchedEffect(s.queue) { if (dragFrom == null) items = s.queue.withIndex().toList() }
     // For the drop: a queue update that came in during the drag was skipped above.
     val queueNow by rememberUpdatedState(s.queue)
@@ -139,13 +140,16 @@ fun QueueSheet(s: PlaybackState, vm: PlayerViewModel, onDismiss: () -> Unit) {
                                         .draggableHandle(
                                             onDragStarted = {
                                                 dragFrom = entry
+                                                queueAtDrag = queueNow
                                                 haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                                             },
                                             onDragStopped = {
                                                 val from = dragFrom
                                                 dragFrom = null
                                                 val to = items.indexOfFirst { it === from }
-                                                if (from != null && to >= 0 && to != from.index) vm.move(from.value.videoId, from.index, to)
+                                                // The queue changed under the drag: the drop's place counts in the old one, so show the new one instead.
+                                                val same = queueAtDrag == queueNow
+                                                if (same && from != null && to >= 0 && to != from.index) vm.move(from.value.videoId, from.index, to)
                                                 // Dropped in place: nothing will come back from the PC, so catch up now.
                                                 else items = queueNow.withIndex().toList()
                                             },

@@ -115,8 +115,11 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     }
 
     val needsPairing = connection == ConnectionState.Unpaired || connection == ConnectionState.Unauthorized
+    // Saved: the activity made again (a theme or language change) must not bring back a page that was left.
+    var pairingOffered by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(needsPairing) {
-        if (needsPairing) push(PairingRoute)
+        if (needsPairing && !pairingOffered) push(PairingRoute)
+        pairingOffered = needsPairing
     }
 
     val inPairing = backStack.lastOrNull() == PairingRoute || backStack.lastOrNull() == SignInRoute

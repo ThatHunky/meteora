@@ -5,8 +5,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * One shared budget for every command (server: 2 per second per token, verified in S1).
@@ -18,13 +16,14 @@ import kotlinx.coroutines.sync.withLock
  */
 class CommandThrottler(
     private val scope: CoroutineScope,
-    private val now: () -> Long = System::currentTimeMillis,
+    // Not the wall clock: set back by a minute, it would hold every command for that minute.
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
     private val maxPerWindow: Int = 2,
     private val windowMs: Long = 1_000,
     private val onError: (Command, Throwable) -> Unit = { _, _ -> },
     private val send: suspend (Command) -> Unit,
 ) {
-    private val lock = Mutex()
+    private val lock = Any()
     private val discrete = ArrayDeque<Command>()
     private val latest = LinkedHashMap<Command.Kind, Command>()
     private val sentAt = ArrayDeque<Long>()
@@ -32,23 +31,17 @@ class CommandThrottler(
     private var worker: Job? = null
 
     fun submit(command: Command) {
-        scope.launch {
-            lock.withLock {
-                if (command.kind == Command.Kind.Discrete) discrete.addLast(command) else latest[command.kind] = command
-            }
-            wake.trySend(Unit)
+        // On the caller's thread, so commands go out in the order they were given.
+        synchronized(lock) {
+            if (command.kind == Command.Kind.Discrete) discrete.addLast(command) else latest[command.kind] = command
+            if (worker?.isActive != true) worker = scope.launch { loop() }
         }
-        ensureWorker()
+        wake.trySend(Unit)
     }
 
     /** Drops everything still waiting (e.g. on disconnect). */
     fun clear() {
-        scope.launch { lock.withLock { discrete.clear(); latest.clear() } }
-    }
-
-    private fun ensureWorker() {
-        if (worker?.isActive == true) return
-        worker = scope.launch { loop() }
+        synchronized(lock) { discrete.clear(); latest.clear() }
     }
 
     private suspend fun loop() {
@@ -56,13 +49,13 @@ class CommandThrottler(
             wake.receive()
             while (true) {
                 waitForBudget()
-                val next = lock.withLock { takeNext() } ?: break
+                val next = synchronized(lock) { takeNext() } ?: break
                 sentAt.addLast(now())
                 try {
                     send(next)
                 } catch (e: CompanionException) {
                     if (e.isRateLimited) {
-                        lock.withLock { requeue(next) }
+                        synchronized(lock) { requeue(next) }
                         delay(windowMs)
                     } else {
                         onError(next, e)

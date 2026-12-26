@@ -76,7 +76,8 @@ class DownloadManager @Inject constructor(
     private val _blocked = MutableSharedFlow<Blocked>(extraBufferCapacity = 4)
     val blocked: SharedFlow<Blocked> = _blocked
 
-    enum class Blocked { SignedOut, NotPremium }
+    /** [ListFailed]: a long list could not be read to its end, so nothing was queued. */
+    enum class Blocked { SignedOut, NotPremium, ListFailed }
 
     init {
         scope.launch(Dispatchers.IO) {
@@ -129,12 +130,12 @@ class DownloadManager @Inject constructor(
             is MusicItem.Song -> downloadSong(item)
             is MusicItem.Album -> {
                 if (!allowed()) return@launch
-                val page = runCatching { ytm.album(item.browseId) }.getOrNull() ?: return@launch
+                val page = orTell { ytm.whole(ytm.album(item.browseId)) } ?: return@launch
                 addCollection(page, page.playlistId ?: item.playlistId ?: item.browseId, item.browseId, isAlbum = true)
             }
             is MusicItem.Playlist -> {
                 if (!allowed()) return@launch
-                val page = runCatching { ytm.playlist(item.playlistId) }.getOrNull() ?: return@launch
+                val page = orTell { ytm.whole(ytm.playlist(item.playlistId)) } ?: return@launch
                 addCollection(page, item.playlistId, item.browseId, isAlbum = false)
             }
             is MusicItem.Artist -> Unit
@@ -144,7 +145,18 @@ class DownloadManager @Inject constructor(
     /** An album or playlist whose page is open. [id]: its playlist id; [browseId] opens the page again. */
     fun downloadCollection(page: CollectionPage, id: String, browseId: String, isAlbum: Boolean) = scope.launch {
         if (!allowed()) return@launch
-        addCollection(page, id, browseId, isAlbum)
+        // The open page may still be filling in: a part of the list must not count as all of it.
+        val all = orTell { ytm.whole(page) } ?: return@launch
+        addCollection(all, id, browseId, isAlbum)
+    }
+
+    private suspend fun orTell(read: suspend () -> CollectionPage): CollectionPage? = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        _blocked.tryEmit(Blocked.ListFailed)
+        null
     }
 
     private fun addCollection(page: CollectionPage, id: String, browseId: String, isAlbum: Boolean) {

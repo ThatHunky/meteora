@@ -61,6 +61,10 @@ data class PlaybackState(
         return if (dur > 0) p.coerceAtMost(dur) else p
     }
 
+    /** The same moment, standing still: for a player that can no longer be heard from. */
+    fun frozenAt(nowMs: Long): PlaybackState =
+        if (isPlaying) copy(trackState = TrackState.Paused, progressSec = progressAt(nowMs), reportedAtMs = nowMs) else this
+
     /** A mid-track-change frame from YTM (queue emptied, nothing selected). */
     val isTransient get() = queue.isEmpty() && selectedIndex < 0 && isGenerating
 }

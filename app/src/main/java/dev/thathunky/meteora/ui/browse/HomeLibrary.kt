@@ -1,5 +1,6 @@
 package dev.thathunky.meteora.ui.browse
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import dev.thathunky.meteora.ytm.Shelf
 import dev.thathunky.meteora.ytm.YtmAuthStore
 import dev.thathunky.meteora.ytm.YtmClient
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -99,7 +101,7 @@ class HomeViewModel @Inject constructor(private val ytm: YtmClient, auth: YtmAut
     }
 
     private suspend fun load() {
-        _home.value = runCatching { ytm.home() }.fold({ Load.Ready(it) }, { Load.Failed(it) })
+        _home.value = loading { ytm.home() }
     }
 }
 
@@ -110,6 +112,13 @@ class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: Ytm
     val liked: StateFlow<Load<CollectionPage>> = _liked.asStateFlow()
     private val _playlists = MutableStateFlow<Load<List<MusicItem>>>(Load.Loading)
     val playlists: StateFlow<Load<List<MusicItem>>> = _playlists.asStateFlow()
+    private val _likedMore = MutableStateFlow(More.None)
+    val likedMore: StateFlow<More> = _likedMore.asStateFlow()
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+    private var job: Job? = null
+    private var moreJob: Job? = null
+    private var loadedAt = 0L
 
     init {
         viewModelScope.launch {
@@ -117,15 +126,62 @@ class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: Ytm
         }
     }
 
-    fun reload() {
-        viewModelScope.launch {
-            _liked.value = Load.Loading
-            _liked.value = runCatching { ytm.likedSongs() }.fold({ Load.Ready(it) }, { Load.Failed(it) })
+    /** From the start: the loader shows again. */
+    fun reload() = load(quiet = false)
+
+    /** Pull to refresh. */
+    fun refresh() {
+        _refreshing.value = true
+        load(quiet = true)
+    }
+
+    /** Coming back to the Library: likes and playlists may have changed since, here or in the official app. */
+    fun refreshIfOld() {
+        if (signedIn.value && loadedAt != 0L && SystemClock.elapsedRealtime() - loadedAt > OLD_MS) load(quiet = true)
+    }
+
+    /** [quiet]: the lists that show stay until the new ones are whole, and stay if those fail. */
+    private fun load(quiet: Boolean) {
+        job?.cancel()
+        moreJob?.cancel()
+        loadedAt = SystemClock.elapsedRealtime()
+        job = viewModelScope.launch {
+            val liked = launch {
+                if (quiet && _liked.value is Load.Ready) {
+                    val fresh = loading { ytm.whole(ytm.likedSongs()) }
+                    if (fresh is Load.Ready) {
+                        _liked.value = fresh
+                        _likedMore.value = More.None
+                    } else {
+                        // The shown list may itself have been cut off half way by this refresh.
+                        _likedMore.value = if ((_liked.value as? Load.Ready)?.value?.next != null) More.Failed else More.None
+                    }
+                } else {
+                    _likedMore.value = More.None
+                    _liked.value = Load.Loading
+                    _liked.value = loading { ytm.likedSongs() }
+                    _liked.fillIn(ytm, _likedMore)
+                }
+            }
+            val playlists = launch {
+                val keep = quiet && _playlists.value is Load.Ready
+                if (!keep) _playlists.value = Load.Loading
+                val fresh = loading { ytm.libraryPlaylists() }
+                if (!keep || fresh is Load.Ready) _playlists.value = fresh
+            }
+            liked.join()
+            playlists.join()
+            _refreshing.value = false
         }
-        viewModelScope.launch {
-            _playlists.value = Load.Loading
-            _playlists.value = runCatching { ytm.libraryPlaylists() }.fold({ Load.Ready(it) }, { Load.Failed(it) })
-        }
+    }
+
+    fun retryLikedMore() {
+        moreJob?.cancel()
+        moreJob = viewModelScope.launch { _liked.fillIn(ytm, _likedMore) }
+    }
+
+    private companion object {
+        const val OLD_MS = 30_000L
     }
 }
 
@@ -204,6 +260,9 @@ fun LibraryScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val liked by vm.liked.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val likedMore by vm.likedMore.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.refreshIfOld() }
     val look = LocalLook.current
     Column(Modifier.fillMaxSize()) {
         // The same title as Home and Settings, and the look's own toggle row instead of a
@@ -219,22 +278,30 @@ fun LibraryScreen(
             onSelect = { tab = it },
             modifier = Modifier.padding(horizontal = look.screenPadding, vertical = 8.dp),
         )
-        when (tab) {
-            0 -> Loaded(liked, onRetry = vm::reload, bottomPadding = bottomPadding) { page ->
-                if (page.tracks.isEmpty()) {
-                    MessageState(stringResource(R.string.empty_liked), bottomPadding = bottomPadding)
-                    return@Loaded
+        if (tab == 2) {
+            dev.thathunky.meteora.ui.downloads.DownloadsTab(bottomPadding)
+            return@Column
+        }
+        // An empty list has nothing to pull on, so it gets a button.
+        val again = stringResource(R.string.action_try_again) to vm::reload
+        PullToRefreshBox(isRefreshing = refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
+            if (tab == 0) {
+                Loaded(liked, onRetry = vm::reload, bottomPadding = bottomPadding) { page ->
+                    if (page.tracks.isEmpty()) {
+                        MessageState(stringResource(R.string.empty_liked), action = again, bottomPadding = bottomPadding)
+                        return@Loaded
+                    }
+                    // Sorting and sticky headers: docs/library-design.md.
+                    dev.thathunky.meteora.ui.library.LikedList(page, opener, onLongPress, onPlayLiked, bottomPadding, likedMore, vm::retryLikedMore)
                 }
-                // Sorting and sticky headers: docs/library-design.md.
-                dev.thathunky.meteora.ui.library.LikedList(page, opener, onLongPress, onPlayLiked, bottomPadding)
-            }
-            2 -> dev.thathunky.meteora.ui.downloads.DownloadsTab(bottomPadding)
-            else -> Loaded(playlists, onRetry = vm::reload, bottomPadding = bottomPadding) { items ->
-                if (items.isEmpty()) {
-                    MessageState(stringResource(R.string.empty_playlists), bottomPadding = bottomPadding)
-                    return@Loaded
+            } else {
+                Loaded(playlists, onRetry = vm::reload, bottomPadding = bottomPadding) { items ->
+                    if (items.isEmpty()) {
+                        MessageState(stringResource(R.string.empty_playlists), action = again, bottomPadding = bottomPadding)
+                        return@Loaded
+                    }
+                    dev.thathunky.meteora.ui.library.PlaylistsGrid(items, opener, onLongPress, bottomPadding)
                 }
-                dev.thathunky.meteora.ui.library.PlaylistsGrid(items, opener, onLongPress, bottomPadding)
             }
         }
     }

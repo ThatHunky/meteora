@@ -27,6 +27,7 @@ import android.net.Uri
 class RemotePlayer(private val repo: PlayerRepository) : SimpleBasePlayer(Looper.getMainLooper()) {
 
     private var snapshot: PlaybackState? = null
+    private val steps = VolumeSteps(SystemClock::elapsedRealtime)
 
     /** Must be called on the main thread. */
     fun update(s: PlaybackState?) {
@@ -162,17 +163,17 @@ class RemotePlayer(private val repo: PlayerRepository) : SimpleBasePlayer(Looper
     }
 
     override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> {
-        repo.send(Command.SetVolume(deviceVolume.coerceIn(0, 100)))
+        repo.send(Command.SetVolume(steps.set(deviceVolume)))
         return Futures.immediateVoidFuture()
     }
 
     override fun handleIncreaseDeviceVolume(flags: Int): ListenableFuture<*> {
-        repo.send(Command.SetVolume(((snapshot?.volume ?: 0) + VOLUME_STEP).coerceAtMost(100)))
+        repo.send(Command.SetVolume(steps.step(snapshot?.volume ?: 0, VOLUME_STEP)))
         return Futures.immediateVoidFuture()
     }
 
     override fun handleDecreaseDeviceVolume(flags: Int): ListenableFuture<*> {
-        repo.send(Command.SetVolume(((snapshot?.volume ?: 0) - VOLUME_STEP).coerceAtLeast(0)))
+        repo.send(Command.SetVolume(steps.step(snapshot?.volume ?: 0, -VOLUME_STEP)))
         return Futures.immediateVoidFuture()
     }
 

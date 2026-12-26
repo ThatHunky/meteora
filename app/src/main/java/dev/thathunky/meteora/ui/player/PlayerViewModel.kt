@@ -16,6 +16,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -42,6 +44,16 @@ class PlayerViewModel @Inject constructor(private val player: PlaybackRouter) : 
 
     private var seekClear: Job? = null
     private var volumeClear: Job? = null
+
+    init {
+        // A seek belongs to its track: on the next one its bar and lyrics would sit at the old place.
+        viewModelScope.launch {
+            state.map { it?.track?.videoId }.distinctUntilChanged().collect {
+                seekClear?.cancel()
+                _seekOverride.value = null
+            }
+        }
+    }
 
     fun playPause() = player.send(Command.PlayPause)
     fun next() = player.send(Command.Next)

@@ -698,3 +698,16 @@ The owner asked for a thorough review, an analysis of a second PC player (th-ch 
 - **Found in the code, not fixed:** playlists, Liked songs and downloads of them stop at the first page (100 tracks in the one list probed); album tracks get their play count as the artist (checked against `fixtures/ytm/album.json`); the PC's "playing" state is never cleared when the connection drops; Play next with an empty collection on an empty phone queue passes an invalid range and throws; the "Remove download" dialog in Now Playing acts on whatever song is current when Delete is tapped; a search replaced while loading shows "failed" for a moment. None was reproduced on a phone.
 - **Checked:** 329 Kotlin unit tests and all Rust tests pass on the PC.
 - **Not checked:** the APK does not build on this PC now, because NDK 30.0.16248370 and the Rust target `aarch64-linux-android` are not installed. pear-desktop's API was read from its code only; its port refused connections.
+
+### The review's bugs, fixed (2026-12-26)
+
+Plan and probe results: [bugfix-plan.md](bugfix-plan.md).
+
+- **Lists are whole now.** Playlists and Liked songs show their first 100 tracks at once and fill in the rest, with a retry row if a page fails. Library playlists follow their pages too. A download reads the whole list first, and says so and queues nothing if it cannot. Lists downloaded before this keep only the tracks they had.
+- **Found on the way:** the phone's play queue comes 50 tracks at a time, so shuffle mixed only the first 50 of a long playlist and Play next / Add to queue added only 50. Shuffle now uses the web player's own shuffle parameter, which covers the whole list; adding reads every page. Turning shuffle on or off mid-playlist reads the list again, unless the queue was edited by hand.
+- **Rows and pages:** an album's tracks take the album's artist instead of "38M plays". Songs already downloaded keep the wrong artist until downloaded again. An owned playlist's title is read from the nested header, and its suggestions are not counted as tracks.
+- **Playback:** a lost PC connection stops the clock and shows paused; a queue row works after an error; an empty collection is ignored; quick volume presses add up; commands keep their order and no longer depend on the wall clock.
+- **Screens:** the "Remove download" dialog closes when the track changes; a replaced search no longer shows as failed; Library has pull to refresh and refreshes itself on coming back after 30 s; a seek target, a queue drop and the pairing page no longer carry over to where they do not belong.
+- **Side effect:** switching to the phone after the PC's connection was lost now brings the queue over paused, since the PC counts as paused.
+- **Checked:** 345 unit tests pass (16 new). The app's own client, run once from the PC against YouTube, read a 104-track playlist whole, in the page and in the queue, got a shuffled order from across it, and named the artist on a 24-track album.
+- **Not checked:** anything on a phone, since no APK can be built here yet. Signed-in lists (Liked songs, owned playlists, the library grid) are built from the known shapes and hand-made fixtures, not from a real answer.

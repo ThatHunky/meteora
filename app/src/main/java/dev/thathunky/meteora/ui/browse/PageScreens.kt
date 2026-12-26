@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -134,6 +135,7 @@ fun CollectionScreen(
 ) {
     LaunchedEffect(id, vm) { vm.load(id, isAlbum) }
     val page by vm.page.collectAsStateWithLifecycle()
+    val more by vm.more.collectAsStateWithLifecycle()
     val actions = actionsVm.actions
     val haptics = LocalHapticFeedback.current
     Loaded(page, onRetry = { vm.load(id, isAlbum, force = true) }, bottomPadding = bottomPadding) { p ->
@@ -209,6 +211,31 @@ fun CollectionScreen(
                         },
                     ),
                 )
+            }
+            moreRow(more, vm::retryMore)
+        }
+    }
+}
+
+/** The end of a list whose later pages are still coming, or stopped coming. Nothing once it is whole. */
+fun LazyListScope.moreRow(more: More, onRetry: () -> Unit) {
+    if (more == More.None) return
+    item(key = "more", contentType = "more") {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (more == More.Loading) {
+                MLoading()
+            } else {
+                Text(
+                    stringResource(R.string.load_more_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+                MButton(stringResource(R.string.action_try_again), onRetry, kind = ButtonKind.Tonal)
             }
         }
     }

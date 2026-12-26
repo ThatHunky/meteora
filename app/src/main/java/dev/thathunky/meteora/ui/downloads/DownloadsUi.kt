@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -209,13 +210,16 @@ fun TrackDownloadButton(track: Track, vm: DownloadsViewModel = hiltViewModel()) 
     val d = vm.downloads
     val status by remember(track.videoId) { d.index.status(track.videoId) }.collectAsStateWithLifecycle(DownloadStatus.None)
     val entry by remember(track.videoId) { d.index.songs.map { it[track.videoId] }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
-    DownloadButton(
-        status,
-        removable = entry?.let(::removableFromList) ?: true,
-        onDownload = { d.downloadSong(LocalSong(track.videoId, track.title, track.artist, track.album, track.albumId, track.artistChannelId, track.durationSec, track.artworkUrl)) },
-        onRemove = { d.removeSong(track.videoId) },
-        onRetry = { d.retry(track.videoId) },
-    )
+    // Keyed: an open "Remove download?" closes when the queue moves on, or it would delete the next song.
+    key(track.videoId) {
+        DownloadButton(
+            status,
+            removable = entry?.let(::removableFromList) ?: true,
+            onDownload = { d.downloadSong(LocalSong(track.videoId, track.title, track.artist, track.album, track.albumId, track.artistChannelId, track.durationSec, track.artworkUrl)) },
+            onRemove = { d.removeSong(track.videoId) },
+            onRetry = { d.retry(track.videoId) },
+        )
+    }
 }
 
 /** Album and playlist page headers, next to Play and Shuffle. [playlistId]: the collection's id; [browseId]: its page. */
@@ -245,8 +249,18 @@ fun DownloadsPremiumHost(vm: DownloadsViewModel = hiltViewModel()) {
     AlertDialog(
         onDismissRequest = { shown = null },
         icon = { Icon(Icons.Outlined.Download, null) },
-        title = { Text(stringResource(R.string.premium_title), textAlign = TextAlign.Center) },
-        text = { Text(stringResource(if (why == DownloadManager.Blocked.SignedOut) R.string.premium_signed_out else R.string.premium_text)) },
+        title = { Text(stringResource(if (why == DownloadManager.Blocked.ListFailed) R.string.download_list_failed_title else R.string.premium_title), textAlign = TextAlign.Center) },
+        text = {
+            Text(
+                stringResource(
+                    when (why) {
+                        DownloadManager.Blocked.SignedOut -> R.string.premium_signed_out
+                        DownloadManager.Blocked.NotPremium -> R.string.premium_text
+                        DownloadManager.Blocked.ListFailed -> R.string.download_list_failed_text
+                    },
+                ),
+            )
+        },
         confirmButton = { TextButton({ shown = null }) { Text(stringResource(R.string.action_got_it)) } },
     )
 }

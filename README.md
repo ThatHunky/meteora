@@ -24,8 +24,7 @@ English and Ukrainian.
 
 - Sideload only. Playing on the phone is against YouTube's terms, so this will never be on Google Play. Use it at your own risk.
 - arm64 phones, Android 12 or newer.
-- No downloads and no lyrics yet. Both are planned.
-- It's a debug build of a hobby app. Something will break. Tell me when it does.
+- It's an early build of a hobby app. Something will break. Tell me when it does.
 
 ## Build
 

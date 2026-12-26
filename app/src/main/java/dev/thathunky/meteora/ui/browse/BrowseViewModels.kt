@@ -19,11 +19,42 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data class Ready<T>(val value: T) : Load<T>
     data class Failed(val error: Throwable) : Load<Nothing>
+}
+
+/** Runs [block] into a [Load]. A cancelled load is not a failed one: its replacement owns the screen now. */
+suspend fun <T> loading(block: suspend () -> T): Load<T> = try {
+    Load.Ready(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Load.Failed(e)
+}
+
+/** What a list's end shows while pages after the first one are read. */
+enum class More { None, Loading, Failed }
+
+/** Reads the rest of the list that [this] shows, page by page; what came before a failure stays. */
+suspend fun MutableStateFlow<Load<CollectionPage>>.fillIn(ytm: YtmClient, more: MutableStateFlow<More>) {
+    val start = (value as? Load.Ready)?.value
+    if (start?.next == null) {
+        more.value = More.None
+        return
+    }
+    more.value = More.Loading
+    more.value = try {
+        value = Load.Ready(ytm.whole(start) { value = Load.Ready(it) })
+        More.None
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        More.Failed
+    }
 }
 
 /** Shared item actions for every browse screen. */
@@ -56,7 +87,7 @@ class SearchViewModel @Inject constructor(private val ytm: YtmClient) : ViewMode
                     _suggestions.value = emptyList()
                     return@collectLatest
                 }
-                val found = runCatching { ytm.suggestions(q) }.getOrDefault(emptyList())
+                val found = (loading { ytm.suggestions(q) } as? Load.Ready)?.value.orEmpty()
                 // The text may have changed, or been submitted, while the request was out.
                 if (query.value == q && q != submitted) _suggestions.value = found
             }
@@ -71,7 +102,7 @@ class SearchViewModel @Inject constructor(private val ytm: YtmClient) : ViewMode
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             _results.value = Load.Loading
-            _results.value = runCatching { ytm.search(q, _filter.value) }.fold({ Load.Ready(it) }, { Load.Failed(it) })
+            _results.value = loading { ytm.search(q, _filter.value) }
         }
     }
 
@@ -91,16 +122,27 @@ class SearchViewModel @Inject constructor(private val ytm: YtmClient) : ViewMode
 class CollectionViewModel @Inject constructor(private val ytm: YtmClient) : ViewModel() {
     private val _page = MutableStateFlow<Load<CollectionPage>>(Load.Loading)
     val page: StateFlow<Load<CollectionPage>> = _page.asStateFlow()
+    private val _more = MutableStateFlow(More.None)
+    val more: StateFlow<More> = _more.asStateFlow()
     private var loadedId: String? = null
+    private var job: Job? = null
 
     fun load(id: String, isAlbum: Boolean, force: Boolean = false) {
         if (loadedId == id && !force) return
         loadedId = id
-        viewModelScope.launch {
+        job?.cancel()
+        job = viewModelScope.launch {
+            _more.value = More.None
             _page.value = Load.Loading
-            _page.value = runCatching { if (isAlbum) ytm.album(id) else ytm.playlist(id) }
-                .fold({ Load.Ready(it) }, { Load.Failed(it) })
+            _page.value = loading { if (isAlbum) ytm.album(id) else ytm.playlist(id) }
+            _page.fillIn(ytm, _more)
         }
+    }
+
+    /** From the end of a list that stopped half way. */
+    fun retryMore() {
+        job?.cancel()
+        job = viewModelScope.launch { _page.fillIn(ytm, _more) }
     }
 }
 
@@ -115,7 +157,7 @@ class ArtistViewModel @Inject constructor(private val ytm: YtmClient) : ViewMode
         loadedId = id
         viewModelScope.launch {
             _page.value = Load.Loading
-            _page.value = runCatching { ytm.artist(id) }.fold({ Load.Ready(it) }, { Load.Failed(it) })
+            _page.value = loading { ytm.artist(id) }
         }
     }
 }

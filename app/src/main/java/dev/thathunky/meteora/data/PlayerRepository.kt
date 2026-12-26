@@ -104,6 +104,7 @@ class PlayerRepository @Inject constructor(
                                 session = null
                                 current = null
                                 throttler.clear()
+                                freeze()
                                 _connection.value = ConnectionState.Idle
                             }
                         }
@@ -166,6 +167,7 @@ class PlayerRepository @Inject constructor(
             _connection.value = ConnectionState.Connecting
             val endpoint = resolve(pc)
             if (endpoint == null) {
+                freeze()
                 _connection.value = ConnectionState.Offline(pc.name, "unreachable")
                 delay(backoff)
                 backoff = (backoff * 2).coerceAtMost(30_000)
@@ -183,6 +185,7 @@ class PlayerRepository @Inject constructor(
                     return
                 }
                 Outcome.Lost -> {
+                    freeze()
                     _connection.value = ConnectionState.Offline(pc.name, "connection lost")
                     delay(1_000)
                 }
@@ -244,6 +247,15 @@ class PlayerRepository @Inject constructor(
     }
 
     private var pendingTransient: Job? = null
+
+    /**
+     * The PC cannot be heard any more: stop its clock. Left as "playing", the position ran on and
+     * the notification stayed up for good, since its idle stop waits for a pause.
+     */
+    private fun freeze() {
+        pendingTransient?.cancel()
+        _state.value = _state.value?.frozenAt(SystemClock.elapsedRealtime())
+    }
 
     private fun publish(s: PlaybackState) {
         pendingTransient?.cancel()

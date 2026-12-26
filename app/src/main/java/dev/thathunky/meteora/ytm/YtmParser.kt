@@ -46,10 +46,17 @@ object YtmParser {
 
     /** Album or playlist page. */
     fun collection(root: JsonElement): CollectionPage {
-        val header = root.findAllOf(HEADER_KEYS).firstOrNull()?.second
-        val tracks = root.findAll("musicResponsiveListItemRenderer").mapNotNull(::responsiveItem).filterIsInstance<MusicItem.Song>()
-        val playlistId = header?.findAll("watchPlaylistEndpoint")?.firstOrNull()?.str("playlistId")
-            ?: header?.findAll("watchEndpoint")?.firstNotNullOfOrNull { it.str("playlistId") }
+        val outer = root.findAllOf(HEADER_KEYS).firstOrNull()?.second
+        // Your own playlist: the editable header wraps the one that carries the title.
+        val header = outer["header"]?.findAllOf(HEADER_KEYS)?.firstOrNull()?.second ?: outer
+        // A playlist's tracks are in its own shelf; other song rows on the page are suggestions.
+        val shelf = root.findAll("musicPlaylistShelfRenderer").firstOrNull()
+        val rows = (shelf ?: root).songRows()
+        // An album's rows leave the artist out when it is the album's own.
+        val albumArtists = if (shelf == null) artistRefs(header["straplineTextOne"]["runs"].array()) else emptyList()
+        val tracks = if (albumArtists.isEmpty()) rows else rows.map { if (it.artists.isEmpty()) it.copy(artists = albumArtists) else it }
+        val playlistId = outer?.findAll("watchPlaylistEndpoint")?.firstOrNull()?.str("playlistId")
+            ?: outer?.findAll("watchEndpoint")?.firstNotNullOfOrNull { it.str("playlistId") }
             ?: mostFrequentPlaylistId(root)
         val strap = header["straplineTextOne"].runsText()
         return CollectionPage(
@@ -59,8 +66,32 @@ object YtmParser {
             thumbnail = header?.let(::bestThumbnail),
             playlistId = playlistId,
             tracks = tracks,
+            next = shelf?.let(::nextPage),
         )
     }
+
+    /** The answer to a playlist's [PageToken]: more rows and maybe another token. */
+    fun trackPage(root: JsonElement): TrackPage {
+        val page = root.findAllOf(TRACK_PAGE_KEYS).firstOrNull()?.second ?: return TrackPage(emptyList(), null)
+        return TrackPage(page.songRows(), nextPage(page))
+    }
+
+    /** A library grid's next page, and the cards of such a page. */
+    fun gridNext(root: JsonElement): PageToken? =
+        root.findAllOf(listOf("gridRenderer", "gridContinuation")).firstNotNullOfOrNull { (_, grid) -> nextPage(grid) }
+
+    fun cards(root: JsonElement): List<MusicItem> = root.findAll("musicTwoRowItemRenderer").mapNotNull(::twoRowItem)
+
+    /**
+     * The next page of exactly this list. Callers pass the list itself, not the page: the token on
+     * a playlist page's section list leads to "Related playlists", not to more tracks.
+     */
+    private fun nextPage(list: JsonObject): PageToken? =
+        list.findAll("continuationItemRenderer").firstNotNullOfOrNull { it.findAll("continuationCommand").firstOrNull()?.str("token") }?.let { PageToken(it) }
+            ?: list["continuations"].array().firstNotNullOfOrNull { it["nextContinuationData"].str("continuation") }?.let { PageToken(it, legacy = true) }
+
+    private fun JsonElement.songRows(): List<MusicItem.Song> =
+        findAll("musicResponsiveListItemRenderer").mapNotNull(::responsiveItem).filterIsInstance<MusicItem.Song>()
 
     fun artist(root: JsonElement): ArtistPage {
         val header = root.findAllOf(HEADER_KEYS).firstOrNull()?.second
@@ -189,7 +220,9 @@ object YtmParser {
             return MusicItem.Song(
                 videoId = videoId,
                 title = title,
-                artists = artistRefs(subtitleRuns),
+                // Only the artist column may be guessed from: an album's row leaves it empty and
+                // has "38M plays" in the next one.
+                artists = artistRefs(subtitleRuns, guessFrom = cols.getOrNull(1)["runs"].array()),
                 album = subtitleRuns.firstOrNull { it.pageType() == PT_ALBUM }?.let {
                     AlbumRef(it.str("text").orEmpty(), it["navigationEndpoint"]["browseEndpoint"].str("browseId"))
                 },
@@ -275,12 +308,12 @@ object YtmParser {
 
     // ---- helpers ----
 
-    private fun artistRefs(runs: List<JsonObject>): List<ArtistRef> {
+    private fun artistRefs(runs: List<JsonObject>, guessFrom: List<JsonObject> = runs): List<ArtistRef> {
         val linked = runs.filter { it.pageType() == PT_ARTIST || it.pageType() == PT_USER_CHANNEL }
             .map { ArtistRef(it.str("text").orEmpty(), it["navigationEndpoint"]["browseEndpoint"].str("browseId")) }
         if (linked.isNotEmpty()) return linked
         // Unlinked: first run that isn't a type label / separator / duration / count.
-        return runs.map { it.str("text").orEmpty().trim() }
+        return guessFrom.map { it.str("text").orEmpty().trim() }
             .firstOrNull { it.isNotEmpty() && it != "•" && it !in TYPE_LABELS && !DURATION.matches(it) }
             ?.let { listOf(ArtistRef(it, null)) }.orEmpty()
     }
@@ -354,6 +387,7 @@ object YtmParser {
         this["browseEndpointContextSupportedConfigs"]["browseEndpointContextMusicConfig"].str("pageType")
 
     private val SHELF_KEYS = listOf("musicCarouselShelfRenderer", "musicShelfRenderer", "musicPlaylistShelfRenderer")
+    private val TRACK_PAGE_KEYS = listOf("appendContinuationItemsAction", "musicPlaylistShelfContinuation")
     private val HEADER_KEYS = listOf(
         "musicResponsiveHeaderRenderer", "musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer",
         "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer",

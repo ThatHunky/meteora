@@ -9,6 +9,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import dev.thathunky.meteora.domain.Lyrics
 import java.util.Locale
@@ -63,9 +64,45 @@ class YtmClient(
 
     suspend fun likedSongs(): CollectionPage = YtmParser.collection(browse("VLLM"))
 
-    suspend fun libraryPlaylists(): List<MusicItem> =
-        YtmParser.shelves(browse("FEmusic_liked_playlists")).flatMap { it.items }
-            .ifEmpty { browse("FEmusic_liked_playlists").findAll("musicTwoRowItemRenderer").mapNotNull(YtmParser::twoRowItem) }
+    /** The next tracks of a playlist page, from [CollectionPage.next]. */
+    suspend fun moreTracks(token: PageToken): TrackPage = YtmParser.trackPage(browseMore(token))
+
+    /**
+     * [page] with every track, reading page after page. [onPage] gets the list as it grows, so what
+     * was read is not lost when a later page throws.
+     */
+    suspend fun whole(page: CollectionPage, onPage: (CollectionPage) -> Unit = {}): CollectionPage {
+        var all = page
+        val seen = HashSet<String>()
+        while (true) {
+            val token = all.next ?: return all
+            // The same token again would go round for ever; the limit is far above YouTube's 5000 tracks.
+            if (!seen.add(token.value) || seen.size > MAX_PAGES) return all.copy(next = null)
+            all += moreTracks(token)
+            onPage(all)
+        }
+    }
+
+    suspend fun libraryPlaylists(): List<MusicItem> {
+        val first = browse("FEmusic_liked_playlists")
+        val items = YtmParser.shelves(first).flatMap { it.items }.ifEmpty { YtmParser.cards(first) }.toMutableList()
+        var token = YtmParser.gridNext(first)
+        val seen = HashSet<String>()
+        while (token != null && seen.add(token.value) && seen.size <= MAX_PAGES) {
+            val more = browseMore(token)
+            items += YtmParser.cards(more)
+            token = YtmParser.gridNext(more)
+        }
+        return items
+    }
+
+    private suspend fun browseMore(token: PageToken): JsonElement =
+        if (token.legacy) {
+            val t = token.value.encodeURLParameter()
+            post("browse", buildJsonObject {}, query = "&ctoken=$t&continuation=$t&type=next")
+        } else {
+            post("browse", buildJsonObject { put("continuation", token.value) })
+        }
 
     /** What the YTM player would queue for this video and/or playlist (radio when only a video). */
     suspend fun watchQueue(videoId: String? = null, playlistId: String? = null, params: String? = null): WatchQueue =
@@ -91,6 +128,19 @@ class YtmClient(
             put("enablePersistentPlaylistPanel", true)
             put("isAudioOnly", true)
         }))
+
+    /** Every track of a collection as the player would queue it, not only the first 50. A radio, which never ends: its first page. */
+    suspend fun wholeQueue(playlistId: String): WatchQueue {
+        var all = watchQueue(playlistId = playlistId)
+        if (isEndless(playlistId)) return all
+        val seen = HashSet<String>()
+        while (true) {
+            val token = all.continuation ?: return all
+            if (!seen.add(token) || seen.size > MAX_PAGES) return all.copy(continuation = null)
+            val more = watchQueueContinuation(token)
+            all = all.copy(songs = (all.songs + more.songs).distinctBy { it.videoId }, continuation = more.continuation, likes = all.likes + more.likes)
+        }
+    }
 
     /** Like / dislike / clear for the signed-in account. */
     suspend fun rate(videoId: String, status: dev.thathunky.meteora.domain.LikeStatus) {
@@ -146,7 +196,7 @@ class YtmClient(
         return YtmParser.lyrics(post("browse", body))?.copy(stopgap = true)
     }
 
-    private suspend fun post(endpoint: String, body: JsonObject, android: Boolean = false): JsonElement {
+    private suspend fun post(endpoint: String, body: JsonObject, android: Boolean = false, query: String = ""): JsonElement {
         if (!android) ensureClientVersion()
         val locale = Locale.getDefault()
         val version = if (android) ANDROID_MUSIC_VERSION else clientVersion
@@ -171,7 +221,7 @@ class YtmClient(
         }
         // The Android client is always asked signed out: never with the account's cookies.
         val authHeaders = if (android) null else auth.headers()
-        val res = http.post("$BASE/$endpoint?prettyPrint=false") {
+        val res = http.post("$BASE/$endpoint?prettyPrint=false$query") {
             contentType(ContentType.Application.Json)
             header(HttpHeaders.Origin, ORIGIN)
             if (android) {
@@ -212,6 +262,9 @@ class YtmClient(
 
     companion object {
         const val ORIGIN = "https://music.youtube.com"
+        private const val MAX_PAGES = 100
+        /** The web player's "Shuffle play": the whole list in random order, over all its pages (docs/bugfix-plan.md). */
+        const val SHUFFLE_PARAMS = "wAEB8gECKAE%3D"
         /** Logcat tag for the feedback call's outcome (never its token). */
         const val FEEDBACK_TAG = "YtmFeedback"
         private const val BASE = "$ORIGIN/youtubei/v1"

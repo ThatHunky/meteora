@@ -52,6 +52,7 @@ import dev.thathunky.meteora.ytm.AutomixRef
 import dev.thathunky.meteora.ytm.MusicItem
 import dev.thathunky.meteora.ytm.WatchQueue
 import dev.thathunky.meteora.ytm.YtmClient
+import dev.thathunky.meteora.ytm.isEndless
 import java.io.File
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -155,6 +156,10 @@ class LocalEngine @Inject constructor(
     /** The queue is a radio (or autoplay's): its further pages go through the content filter. */
     @Volatile private var radioQueue = false
     private var unshuffled: List<String>? = null
+    /** The queue came shuffled from YouTube: [unshuffled] is not the collection's own order. Main thread. */
+    private var shuffledByYouTube = false
+    /** Songs were added or removed by hand: reading the collection again would undo that. Main thread. */
+    private var editedByHand = false
     private val likes = HashMap<String, LikeStatus>()
     /** Tracks the user rated in this session; YouTube's answer no longer overrides these. */
     private val ratedHere = HashSet<String>()
@@ -620,7 +625,8 @@ class LocalEngine @Inject constructor(
     private suspend fun queueFor(intent: PlayIntent, shuffle: Boolean): Loaded =
         when (intent) {
             is PlayIntent.SongRadio -> ytm.watchQueue(videoId = intent.videoId)
-            is PlayIntent.Collection -> ytm.watchQueue(intent.startVideoId, intent.playlistId)
+            // YouTube shuffles the whole list; here only its first 50 tracks could be shuffled.
+            is PlayIntent.Collection -> ytm.watchQueue(intent.startVideoId, intent.playlistId, YtmClient.SHUFFLE_PARAMS.takeIf { shuffle && !isEndless(intent.playlistId) })
             PlayIntent.LikedSongs -> ytm.watchQueue(playlistId = "LM")
         }.also { playlistId = (intent as? PlayIntent.Collection)?.playlistId ?: (intent as? PlayIntent.SongRadio)?.let { "RDAMVM${it.videoId}" } ?: "LM" }
             .let { q -> radioQueue = dev.thathunky.meteora.filter.FilterApply.isRadio(intent); filter.startQueue(q, intent) }
@@ -628,7 +634,10 @@ class LocalEngine @Inject constructor(
                 // Shuffle without a chosen track (from a list's menu): start on a random one, as YTM does.
                 val randomStart = shuffle && intent is PlayIntent.Collection && intent.startVideoId == null && q.songs.isNotEmpty()
                 val start = if (randomStart) q.songs.indices.random() else q.startIndex
-                Loaded(q.songs.map { it.toLocal() }, start, q.continuation, shuffle, q.likes, q.automix)
+                Loaded(
+                    q.songs.map { it.toLocal() }, start, q.continuation, shuffle, q.likes, q.automix,
+                    byYouTube = shuffle && intent is PlayIntent.Collection && !isEndless(intent.playlistId),
+                )
             }
 
     /**
@@ -693,6 +702,7 @@ class LocalEngine @Inject constructor(
         val shuffle: Boolean,
         val likes: Map<String, LikeStatus> = emptyMap(),
         val automix: AutomixRef? = null,
+        val byYouTube: Boolean = false,
     )
 
     /** Take YouTube's like statuses, except for tracks rated here since: ours is newer. Main thread. */
@@ -725,6 +735,7 @@ class LocalEngine @Inject constructor(
     }
 
     private fun apply(loaded: Loaded, positionMs: Long, playWhenReady: Boolean) {
+        if (loaded.songs.isEmpty()) return
         val p = player
         startedAlone = null
         retried.clear()
@@ -737,6 +748,8 @@ class LocalEngine @Inject constructor(
         networkAttempts = 0
         networkRetry?.cancel()
         unshuffled = null
+        shuffledByYouTube = loaded.byYouTube
+        editedByHand = false
         val start = loaded.start.coerceIn(0, loaded.songs.lastIndex)
         p.setMediaItems(loaded.songs.map(::mediaItem), start, positionMs)
         p.shuffleModeEnabled = false
@@ -747,6 +760,7 @@ class LocalEngine @Inject constructor(
     }
 
     fun insert(songs: List<LocalSong>, next: Boolean) = scope.launch(Dispatchers.Main) {
+        if (songs.isEmpty()) return@launch
         val p = player
         if (p.mediaItemCount == 0) {
             apply(Loaded(songs, 0, null, false), 0, true)
@@ -754,13 +768,14 @@ class LocalEngine @Inject constructor(
         }
         val at = if (next) p.currentMediaItemIndex + 1 else p.mediaItemCount
         p.addMediaItems(at, songs.map(::mediaItem))
+        editedByHand = true
         unshuffled = unshuffled?.let { it + songs.map(LocalSong::videoId) }
         publish()
     }
 
     /** Add a whole album / playlist via its watch queue. */
     fun insertCollection(playlistId: String, next: Boolean) = scope.launch {
-        runCatching { ytm.watchQueue(playlistId = playlistId) }
+        runCatching { ytm.wholeQueue(playlistId) }
             .onSuccess { q ->
                 withContext(Dispatchers.Main) { mergeLikes(q.likes) }
                 insert(q.songs.map { it.toLocal() }, next)
@@ -828,15 +843,18 @@ class LocalEngine @Inject constructor(
                 // Repeat-all off near the end of an album: autoplay may now go on.
                 maybeExtendRadio()
             }
-            Command.ToggleShuffle -> shuffle(unshuffled == null)
+            Command.ToggleShuffle -> toggleShuffle()
             is Command.PlayQueueIndex -> if (command.index in 0 until p.mediaItemCount) {
                 p.seekTo(command.index, 0)
+                // After an error the player is idle and play() alone does nothing.
+                if (p.playbackState == Player.STATE_IDLE) p.prepare()
                 p.play()
             }
             is Command.QueueRemove -> if (command.index in 0 until p.mediaItemCount) {
                 val id = p.getMediaItemAt(command.index).mediaId
                 p.removeMediaItem(command.index)
                 unshuffled = unshuffled?.minus(id)
+                editedByHand = true
             }
             is Command.QueueMove -> if (command.fromIndex in 0 until p.mediaItemCount) {
                 p.moveMediaItem(command.fromIndex, command.toIndex.coerceIn(0, p.mediaItemCount - 1))
@@ -874,6 +892,42 @@ class LocalEngine @Inject constructor(
         p.addMediaItems(0, newOrder.subList(0, k))
         p.addMediaItems(newOrder.subList(k + 1, newOrder.size))
         publish()
+    }
+
+    /**
+     * Shuffle on or off at once with the tracks that are here, then with the whole collection
+     * from YouTube: a long one is only partly loaded, and one that YouTube shuffled has no order
+     * of its own to go back to. If that fails, or the queue was edited by hand, the first result stays.
+     */
+    private fun toggleShuffle() {
+        val on = unshuffled == null
+        val partly = if (on) radioContinuation != null else shuffledByYouTube
+        shuffle(on)
+        shuffledByYouTube = false
+        val list = playlistId ?: return
+        val current = _player?.currentMediaItem?.mediaId ?: return
+        if (!partly || editedByHand || radioQueue || isEndless(list)) return
+        loadJob?.cancel()
+        loadJob = scope.launch {
+            val loaded = runCatching { queueFor(PlayIntent.Collection(list, current), on) }
+                .onFailure { Log.w(TAG, "shuffle: collection not read again", it) }.getOrNull() ?: return@launch
+            withContext(Dispatchers.Main) {
+                val p = _player ?: return@withContext
+                val at = loaded.songs.indexOfFirst { it.videoId == current }
+                if (at < 0 || p.currentMediaItem?.mediaId != current || editedByHand) return@withContext
+                val i = p.currentMediaItemIndex
+                if (i + 1 < p.mediaItemCount) p.removeMediaItems(i + 1, p.mediaItemCount)
+                if (i > 0) p.removeMediaItems(0, i)
+                p.addMediaItems(0, loaded.songs.subList(0, at).map(::mediaItem))
+                p.addMediaItems(loaded.songs.subList(at + 1, loaded.songs.size).map(::mediaItem))
+                radioContinuation = loaded.continuation
+                automix = loaded.automix
+                mergeLikes(loaded.likes)
+                unshuffled = if (on) loaded.songs.map { it.videoId } else null
+                shuffledByYouTube = on
+                publish()
+            }
+        }
     }
 
     private fun rate(target: LikeStatus) {

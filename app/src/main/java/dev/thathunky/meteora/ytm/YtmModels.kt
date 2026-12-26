@@ -88,7 +88,20 @@ data class CollectionPage(
     /** What to pass to changeVideo to play the whole thing (OLAK… for albums). */
     val playlistId: String?,
     val tracks: List<MusicItem.Song>,
-)
+    /** Where the next tracks are; null once [tracks] is the whole list. */
+    val next: PageToken? = null,
+) {
+    operator fun plus(more: TrackPage) = copy(tracks = tracks + more.tracks, next = more.next)
+}
+
+/**
+ * The way to a list's next page. [legacy]: the older `nextContinuationData` form, sent in the URL
+ * instead of the body (docs/bugfix-plan.md).
+ */
+data class PageToken(val value: String, val legacy: Boolean = false)
+
+/** One more page of a playlist's tracks. */
+data class TrackPage(val tracks: List<MusicItem.Song>, val next: PageToken?)
 
 data class ArtistPage(
     val name: String,
@@ -113,6 +126,9 @@ data class WatchQueue(
 
 /** A `watchPlaylistEndpoint` to fetch once a collection runs out, e.g. `RDAMPL<playlistId>`. */
 data class AutomixRef(val playlistId: String, val params: String?)
+
+/** Radios and mixes (`RD…`) go on for ever; YouTube Music's own playlists (`RDCLAK…`) are lists like any other. */
+fun isEndless(playlistId: String): Boolean = playlistId.removePrefix("VL").let { it.startsWith("RD") && !it.startsWith("RDCLAK") }
 
 /** The radio for a playlist or album id. Already a radio (`RDAMVM…`, `RDAMPL…`): itself. Verified for OLAK5uy_, PL and RDCLAK ids. */
 fun collectionRadioId(playlistId: String): String {

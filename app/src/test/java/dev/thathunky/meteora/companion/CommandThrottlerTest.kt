@@ -64,4 +64,16 @@ class CommandThrottlerTest {
         advanceTimeBy(60_000); runCurrent()
         assertEquals(listOf(Command.PlayPause), r.sent.map { it.second })
     }
+
+    @Test fun `commands go out in the order given, and clear drops what waits`() = runTest {
+        val r = Rig(this)
+        val order = (0 until 6).map { Command.PlayQueueIndex(it) }
+        order.forEach(r.throttler::submit)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(order, r.sent.map { it.second })
+        order.forEach(r.throttler::submit)
+        r.throttler.clear()
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(6, r.sent.size)
+    }
 }

@@ -1,5 +1,7 @@
 package dev.thathunky.meteora.ui.library
 
+import dev.thathunky.meteora.ui.browse.More
+import dev.thathunky.meteora.ui.browse.moreRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,6 +74,8 @@ fun LikedList(
     onLongPress: (MusicItem) -> Unit,
     onPlayLiked: (shuffle: Boolean, ids: List<String>) -> Unit,
     bottomPadding: Dp,
+    more: More = More.None,
+    onRetryMore: () -> Unit = {},
     vm: LibraryListsViewModel = hiltViewModel(),
 ) {
     val look = LocalLook.current
@@ -132,6 +136,7 @@ fun LikedList(
                     }
                 }
             }
+            moreRow(more, onRetryMore)
         }
         if (showIndex) {
             IndexScroller(
