@@ -35,11 +35,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.thathunky.meteora.R
@@ -54,7 +56,6 @@ import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ytm.MusicItem
 import dev.thathunky.meteora.ytm.YtmAuthStore
 import dev.thathunky.meteora.ytm.YtmClient
-import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -80,7 +81,7 @@ class QuickStartsActivity : AppCompatActivity() {
         // Other apps can open this too; only a widget of ours has anything to choose.
         if (!QuickStartsWidget.owns(this, id)) return finish()
         setContent {
-            val vm: QuickStartsViewModel = hiltViewModel()
+            val vm = hiltViewModel<QuickStartsViewModel, QuickStartsViewModel.Factory> { it.of(id) }
             AppLook(seed = null) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     QuickStartsScreen(vm) {
@@ -95,15 +96,20 @@ class QuickStartsActivity : AppCompatActivity() {
 }
 
 @UnstableApi
-@HiltViewModel
-class QuickStartsViewModel @Inject constructor(
-    saved: SavedStateHandle,
+@HiltViewModel(assistedFactory = QuickStartsViewModel.Factory::class)
+class QuickStartsViewModel @AssistedInject constructor(
+    @Assisted private val widgetId: Int,
     private val store: QuickStartStore,
     private val widgets: Widgets,
     private val ytm: YtmClient,
     private val auth: YtmAuthStore,
     @AppScope private val appScope: CoroutineScope,
 ) : ViewModel() {
+    @AssistedFactory
+    interface Factory {
+        fun of(widgetId: Int): QuickStartsViewModel
+    }
+
     sealed interface Library {
         data object Loading : Library
         data object SignedOut : Library
@@ -111,7 +117,6 @@ class QuickStartsViewModel @Inject constructor(
         data class Ready(val playlists: List<MusicItem>, val albums: List<MusicItem>, val artists: List<MusicItem>) : Library
     }
 
-    private val widgetId: Int = saved[AppWidgetManager.EXTRA_APPWIDGET_ID] ?: AppWidgetManager.INVALID_APPWIDGET_ID
     private val _chosen = MutableStateFlow(store.of(widgetId))
     val chosen: StateFlow<List<QuickStart>> = _chosen.asStateFlow()
     private val _library = MutableStateFlow<Library>(Library.Loading)
