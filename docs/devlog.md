@@ -892,3 +892,9 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **Not checked:** the real server, the send after midnight, "not responding" and native crash reports on a phone, `scripts/reports.ps1` and the map step in `scripts/release.ps1`, the Ukrainian texts on screen.
 - **Installed on the VPS the same evening:** the service runs and starts with the server; a test report posted to it there was stored, a bad one refused, and the test row removed. The first start failed because the sandbox needs the data folder to exist, so it is now made once by hand (noted in the unit file). Caddy has the new address, and ten other sites on the server answered the same before and after. **Still missing:** the DNS record, and with it the certificate, so nothing has come in from outside yet.
 - **Live since 22:25:** the owner added the DNS record and Caddy got its certificate. A crash posted to the public address from the PC was stored, and `scripts/reports.ps1` printed it with its real method name from the zipped map; the test row was removed. The phone's first try failed: it had asked for the name before the record existed and still remembered that. At 22:41 a forced crash of the release build on the OP7T arrived through the real address; that row was removed too.
+
+### Alpha 4 published (2026-12-26)
+
+- **`v0.1.0-alpha.4`**, code 4: everything since alpha 3. Its name map is kept in `mappings/4.zip` on the PC only (git-ignored).
+- **Checked:** 438 tests; same signing key as alpha 3; the file downloaded from GitHub has the checksum of the built one, installs over the old build on the OP7T and plays. The app there offered the update.
+- **Not checked:** installing through the app's own button, as that phone does not allow Meteora to install apps; updating straight from the published alpha 3.
