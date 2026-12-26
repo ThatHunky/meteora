@@ -49,7 +49,9 @@ import dev.thathunky.meteora.ui.browse.key
 import dev.thathunky.meteora.ui.components.ButtonKind
 import dev.thathunky.meteora.ui.components.GroupHeader
 import dev.thathunky.meteora.ui.components.IndexScroller
+import dev.thathunky.meteora.ui.components.ActionRow
 import dev.thathunky.meteora.ui.components.MButton
+import dev.thathunky.meteora.ui.components.RowAction
 import dev.thathunky.meteora.ui.components.MChip
 import dev.thathunky.meteora.ui.components.MenuChoice
 import dev.thathunky.meteora.ui.components.SortGroupBar
@@ -99,21 +101,29 @@ fun LikedList(
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = bottomPadding, end = indexScrollerGap(showIndex))) {
             item(key = "play", contentType = "play") {
-                Row(Modifier.fillMaxWidth().padding(look.screenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MButton(
-                        stringResource(R.string.action_play),
-                        onClick = { onPlayLiked(false, page.tracks.map { it.videoId }) },
-                        icon = Icons.Filled.PlayArrow,
-                        modifier = Modifier.weight(1.4f).height(56.dp),
-                    )
-                    MButton(
-                        stringResource(R.string.shuffle),
-                        onClick = { onPlayLiked(true, page.tracks.map { it.videoId }) },
-                        kind = ButtonKind.Tonal,
-                        icon = Icons.Outlined.Shuffle,
-                        modifier = Modifier.weight(1f).height(56.dp),
-                    )
-                }
+                // Measured, not weighted: with large text a fixed share cut "Перемішати" short.
+                ActionRow(
+                    listOf(
+                        RowAction(priority = 0, weight = 1.4f) {
+                            MButton(
+                                stringResource(R.string.action_play),
+                                onClick = { onPlayLiked(false, page.tracks.map { it.videoId }) },
+                                icon = Icons.Filled.PlayArrow,
+                                modifier = Modifier.height(56.dp),
+                            )
+                        },
+                        RowAction(priority = 1, weight = 1f) {
+                            MButton(
+                                stringResource(R.string.shuffle),
+                                onClick = { onPlayLiked(true, page.tracks.map { it.videoId }) },
+                                kind = ButtonKind.Tonal,
+                                icon = Icons.Outlined.Shuffle,
+                                modifier = Modifier.height(56.dp),
+                            )
+                        },
+                    ),
+                    Modifier.fillMaxWidth().padding(look.screenPadding),
+                )
             }
             item(key = "bar", contentType = "bar") {
                 SortGroupBar {

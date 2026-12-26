@@ -824,3 +824,14 @@ Plan and measurements in `pear-desktop-plan.md`.
 - **Also fixed:** "play artist song" played the artist's mix, because YouTube puts the artist on top.
 - **Checked:** 423 unit tests (11 new). On the OP7T against 3.12.1 running with a throwaway, signed-out profile, reached through `adb reverse`: pairing with the Allow question, a 50-song radio in order, next, pause, seek, repeat, shuffle, volume, a jump in the queue, Play next, Add to queue, the player stopping and coming back, and a revoked pairing.
 - **Not checked:** finding it by the network sweep, a real Wi-Fi connection, like and dislike (signed out they do nothing; whether a second Like takes it back is unknown), moving and removing queue items by hand, private playlists.
+
+### Checks left over from the parity work (2026-12-26)
+
+On the OP7T, signed in, media volume at 0.
+
+- **Right:** Ukrainian on the start, settings, playback and appearance pages; text at 1.5 times on the theme editor, player and sleep timer; landscape and light mode; the player in Flat, Retro and Soft; Charts, New releases and a Home chip; the Podcasts and Episodes filters; an 88-song playlist queued for download whole, then removed.
+- **The sleep timer** set to 5 minutes paused the phone after 5 minutes. On the PC it was not tried.
+- **Fixed:** the Play and Shuffle buttons over Liked songs cut "Перемішати" short with large text. They use the measured row now, like the other pages.
+- **The shrunk release build passes again.** The lint crash of the earlier run did not come back, and its cause is not known.
+- **Not checked, needs the owner:** saving, subscribing, liking, removing from history and uploading (they change the account), counting plays, music permission, notifications.
+- **Not checked, needs something else:** mobile-data rules (Wi-Fi off cuts adb), a real car, volume by ear, TalkBack, a download of over 100 songs, YTMDesktop itself since the volume slider moved.
