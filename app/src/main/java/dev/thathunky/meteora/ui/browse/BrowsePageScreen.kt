@@ -87,7 +87,7 @@ class BrowsePageViewModel @Inject constructor(private val ytm: YtmClient, val di
     /** The chosen chip again takes it off. */
     fun pick(c: PageChip) {
         val s = source ?: return
-        if (loader.chip.value == c) loader.load { read(s) } else loader.load(c) { ytm.page(c.link) }
+        if (loader.chip.value?.title == c.title) loader.load { read(s) } else loader.load(c) { ytm.page(c.link) }
     }
 
     private suspend fun read(s: PageSource): BrowsePage = when (s) {

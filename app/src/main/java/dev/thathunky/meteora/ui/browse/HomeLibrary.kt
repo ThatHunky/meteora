@@ -65,7 +65,10 @@ import kotlinx.coroutines.delay
 import dev.thathunky.meteora.ui.components.MChip
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ytm.CollectionPage
+import dev.thathunky.meteora.ytm.MoreLink
 import dev.thathunky.meteora.ytm.MusicItem
+import dev.thathunky.meteora.ytm.PageChip
+import dev.thathunky.meteora.ytm.PageTile
 import dev.thathunky.meteora.ytm.Shelf
 import dev.thathunky.meteora.ytm.YtmAuthStore
 import dev.thathunky.meteora.ytm.YtmClient
@@ -81,35 +84,23 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(private val ytm: YtmClient, auth: YtmAuthStore) : ViewModel() {
-    private val _home = MutableStateFlow<Load<List<Shelf>>>(Load.Loading)
-    val home: StateFlow<Load<List<Shelf>>> = _home.asStateFlow()
-    private val _refreshing = MutableStateFlow(false)
-    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+    val loader = PageLoader(viewModelScope, ytm::morePage)
     val signedIn: StateFlow<Boolean> = auth.signedIn.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
-        // Reload when the account changes (sign in / out).
-        viewModelScope.launch { auth.signedIn.distinctUntilChanged().collect { load() } }
+        // Reload when the account changes (sign in / out). A chip of the other account's Home means nothing here.
+        viewModelScope.launch { auth.signedIn.distinctUntilChanged().collect { load(null, keep = false) } }
     }
 
-    fun refresh() = viewModelScope.launch {
-        _refreshing.value = true
-        // A failed pull-to-refresh keeps the shelves that are showing instead of replacing them with an error.
-        val old = _home.value
-        load()
-        if (_home.value is Load.Failed && old is Load.Ready) _home.value = old
-        _refreshing.value = false
-    }
+    /** Keeps what shows while it reads, and if that fails. */
+    fun refresh() = load(loader.chip.value, keep = true)
 
-    /** From the failed state: show the loader again rather than a pull-to-refresh spinner. */
-    fun retry() = viewModelScope.launch {
-        _home.value = Load.Loading
-        load()
-    }
+    fun retry() = load(loader.chip.value, keep = false)
 
-    private suspend fun load() {
-        _home.value = loading { ytm.home() }
-    }
+    /** The chosen chip again takes it off. */
+    fun pick(c: PageChip) = load(c.takeIf { it.title != loader.chip.value?.title }, keep = false)
+
+    private fun load(chip: PageChip?, keep: Boolean) = loader.load(chip, keep) { ytm.page(chip?.link ?: MoreLink("FEmusic_home", null)) }
 }
 
 @HiltViewModel
@@ -240,24 +231,28 @@ fun HomeScreen(
     opener: Opener,
     onLongPress: (MusicItem) -> Unit,
     onSignIn: () -> Unit,
+    onMore: (Shelf) -> Unit,
+    onTile: (PageTile) -> Unit,
     bottomPadding: Dp,
     header: @Composable () -> Unit = {},
     vm: HomeViewModel = hiltViewModel(),
 ) {
-    val home by vm.home.collectAsStateWithLifecycle()
-    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    val home by vm.loader.page.collectAsStateWithLifecycle()
+    val refreshing by vm.loader.refreshing.collectAsStateWithLifecycle()
+    val more by vm.loader.more.collectAsStateWithLifecycle()
+    val chip by vm.loader.chip.collectAsStateWithLifecycle()
     val signedIn by vm.signedIn.collectAsStateWithLifecycle()
-    val look = LocalLook.current
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         if (home is Load.Failed && dev.thathunky.meteora.ui.downloads.OfflineHomeNote()) return@PullToRefreshBox
-        Loaded(home, onRetry = { vm.retry() }, bottomPadding = bottomPadding) { shelves ->
-            @Suppress("NAME_SHADOWING") val shelves = dev.thathunky.meteora.ui.filter.rememberFilteredShelves(shelves)
+        Loaded(home, onRetry = { vm.retry() }, bottomPadding = bottomPadding) { page ->
+            val shelves = dev.thathunky.meteora.ui.filter.rememberFilteredShelves(page.shelves)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
                 item(key = "header") { header() }
                 item(key = "update") { dev.thathunky.meteora.ui.update.UpdateCard() }
                 item(key = "title") { PageTitle(stringResource(R.string.nav_home)) }
+                if (page.chips.isNotEmpty()) item(key = "chips") { ChipRow(page.chips, chip, vm::pick) }
                 if (!signedIn) item(key = "signin") { SignInPrompt(onSignIn) }
-                if (shelves.isEmpty()) {
+                if (shelves.isEmpty() && page.next == null) {
                     item(key = "empty") {
                         // Inside the list, so pull-to-refresh still works from here.
                         MessageState(
@@ -267,27 +262,8 @@ fun HomeScreen(
                         )
                     }
                 }
-                shelves.forEachIndexed { i, shelf ->
-                    item(key = "h$i:${shelf.title}") { SectionHeader(shelf.title) }
-                    item(key = "s$i:${shelf.title}") {
-                        if (shelf.items.all { it is MusicItem.Song } && shelf.items.size > 4) {
-                            // "Quick picks": a 4-row grid of songs that scrolls sideways.
-                            LazyHorizontalGrid(
-                                rows = GridCells.Fixed(4),
-                                // Four rows as tall as a row really is: the look's row height
-                                // alone cut off the fourth row in Terminal and at large font sizes.
-                                modifier = Modifier.height(rowSlotHeight() * 4),
-                                contentPadding = PaddingValues(horizontal = look.screenPadding / 2),
-                            ) {
-                                gridItems(shelf.items.distinctBy { it.key() }, key = { it.key() }) { item ->
-                                    MusicRow(item, { opener.open(item) }, { onLongPress(item) }, Modifier.width(320.dp))
-                                }
-                            }
-                        } else {
-                            ShelfRow(shelf.items, opener, onLongPress)
-                        }
-                    }
-                }
+                shelves(shelves, opener, onLongPress, onMore, onTile)
+                pageEnd(page, more, vm.loader)
             }
         }
     }

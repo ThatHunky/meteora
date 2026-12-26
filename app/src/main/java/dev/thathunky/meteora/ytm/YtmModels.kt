@@ -129,7 +129,14 @@ data class MoreLink(val browseId: String, val params: String?) {
     val playlistId: String? get() = browseId.takeIf { it.startsWith("VL") }?.removePrefix("VL")
 }
 
-data class SearchResults(val top: MusicItem?, val items: List<MusicItem>)
+data class SearchResults(
+    val top: MusicItem?,
+    val items: List<MusicItem>,
+    /** The filters YouTube offers for this query, with the params to ask for each. */
+    val filters: Map<YtmClient.SearchFilter, String> = emptyMap(),
+    /** More of a filtered result; an unfiltered one has none. */
+    val next: PageToken? = null,
+)
 
 data class CollectionPage(
     val title: String,

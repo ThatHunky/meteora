@@ -211,11 +211,11 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     val historyTitle = stringResource(R.string.library_history)
     val provider = entryProvider<NavKey> {
         entry<HomeRoute> {
-            HomeScreen(opener, longPress, onSignIn = { push(SignInRoute) }, contentBottom, header = {
+            HomeScreen(opener, longPress, onSignIn = { push(SignInRoute) }, openMore, openTile, contentBottom, header = {
                 if (connection !is ConnectionState.Connected && connection != ConnectionState.Local) ConnectionBanner(connection) { vm.reconnect() }
             })
         }
-        entry<SearchRoute> { SearchScreen(opener, longPress, contentBottom) }
+        entry<SearchRoute> { SearchScreen(opener, longPress, openMore, openTile, contentBottom) }
         entry<LibraryRoute> {
             LibraryScreen(
                 opener, longPress,

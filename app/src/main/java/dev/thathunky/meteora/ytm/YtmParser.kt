@@ -28,7 +28,13 @@ object YtmParser {
         val items = root.findAll("musicResponsiveListItemRenderer").mapNotNull(::responsiveItem)
             .map { if (artist != null && it is MusicItem.Song && it.artists.isEmpty() && it.videoId in ofCard) it.copy(artists = listOf(artist)) else it }
             .filterNot { card != null && it.sameAs(card) }
-        return SearchResults(card, items)
+        val filters = root.findAll("chipCloudChipRenderer").mapNotNull { c ->
+            val params = c["navigationEndpoint"]["searchEndpoint"].str("params") ?: return@mapNotNull null
+            YtmClient.SearchFilter.of(params)?.let { it to params }
+        }.toMap()
+        val next = root.findAllOf(listOf("musicShelfRenderer", "musicShelfContinuation"))
+            .firstNotNullOfOrNull { (_, s) -> s["continuations"].array().firstNotNullOfOrNull { it["nextContinuationData"].str("continuation") } }
+        return SearchResults(card, items, filters, next?.let { PageToken(it, legacy = true) })
     }
 
     fun suggestions(root: JsonElement): List<String> =

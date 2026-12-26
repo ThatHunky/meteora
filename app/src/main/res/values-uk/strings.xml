@@ -58,7 +58,6 @@
     <string name="search_hint">Пісні, альбоми, виконавці</string>
     <string name="top_result">Найкращий результат</string>
     <string name="load_failed">Не вдалося завантажити. Перевірте з’єднання і спробуйте ще.</string>
-    <string name="search_start">Шукайте пісні, альбоми, виконавців і плейлисти.</string>
     <string name="search_no_results">За запитом «%1$s» нічого не знайдено.</string>
     <string name="empty_home">Тут поки нічого немає. Потягніть униз, щоб оновити.</string>
     <string name="empty_liked">Тут з’являться пісні, які вам сподобались.</string>
@@ -544,4 +543,16 @@
     <string name="report_plays_note">Вимкнено: YouTube не дізнається, що грає телефон через Meteora. Увімкнено: це потрапляє в історію акаунта й впливає на рекомендації.</string>
     <string name="lib_sort_played">Нещодавно слухали</string>
     <string name="lib_not_played">Ще не слухали</string>
+
+    <!-- Home, Explore and Search (docs/home-search-plan.md) -->
+    <string name="explore">Огляд</string>
+    <string name="filter_videos">Відео</string>
+    <string name="filter_community_playlists">Плейлисти спільноти</string>
+    <string name="filter_featured_playlists">Рекомендовані плейлисти</string>
+    <string name="filter_profiles">Профілі</string>
+    <string name="search_recent">Нещодавні пошуки</string>
+    <string name="search_forget">Вилучити «%1$s»</string>
+    <string name="search_clear">Очистити пошук</string>
+    <string name="search_voice">Голосовий пошук</string>
+    <string name="search_voice_none">На цьому телефоні немає розпізнавання мовлення</string>
 </resources>

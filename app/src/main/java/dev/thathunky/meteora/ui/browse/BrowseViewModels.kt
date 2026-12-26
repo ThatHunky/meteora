@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.collectLatest
 import android.os.SystemClock
 import dev.thathunky.meteora.data.LibraryActions
 import dev.thathunky.meteora.data.PlaylistActions
+import dev.thathunky.meteora.data.SearchHistory
 import dev.thathunky.meteora.ytm.edited
 import dev.thathunky.meteora.ytm.has
 import kotlinx.coroutines.delay
@@ -70,7 +71,15 @@ class ActionsViewModel @Inject constructor(val actions: MusicActions) : ViewMode
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
-class SearchViewModel @Inject constructor(private val ytm: YtmClient) : ViewModel() {
+class SearchViewModel @Inject constructor(private val ytm: YtmClient, val history: SearchHistory) : ViewModel() {
+    private val _more = MutableStateFlow(More.None)
+    val more: StateFlow<More> = _more.asStateFlow()
+    private var moreJob: Job? = null
+
+    /** The filters YouTube gave for the submitted query; empty before the first answer. */
+    private val _offered = MutableStateFlow<Map<YtmClient.SearchFilter, String>>(emptyMap())
+    val offered: StateFlow<Map<YtmClient.SearchFilter, String>> = _offered.asStateFlow()
+
     val query = MutableStateFlow("")
     private val _filter = MutableStateFlow(YtmClient.SearchFilter.All)
     val filter: StateFlow<YtmClient.SearchFilter> = _filter.asStateFlow()
@@ -103,14 +112,51 @@ class SearchViewModel @Inject constructor(private val ytm: YtmClient) : ViewMode
 
     fun submit(q: String = query.value) {
         if (q.isBlank()) return
+        history.add(q)
+        if (q != submitted) _offered.value = emptyMap()
         submitted = q
         query.value = q
         _suggestions.value = emptyList()
         searchJob?.cancel()
+        moreJob?.cancel()
+        _more.value = More.None
         searchJob = viewModelScope.launch {
             _results.value = Load.Loading
-            _results.value = loading { ytm.search(q, _filter.value) }
+            val f = _filter.value
+            val found = loading { ytm.search(q, f, _offered.value[f]) }
+            // Only the unfiltered answer lists them all; a filtered one leaves its own out.
+            if (found is Load.Ready && found.value.filters.isNotEmpty()) _offered.value += found.value.filters
+            _results.value = found
         }
+    }
+
+    /** Called when the end of the results is on screen. */
+    fun loadMore() {
+        val token = (_results.value as? Load.Ready)?.value?.next ?: return
+        if (_more.value == More.Loading) return
+        _more.value = More.Loading
+        moreJob = viewModelScope.launch {
+            val next = loading { ytm.moreResults(token) }
+            val now = (_results.value as? Load.Ready)?.value ?: return@launch
+            if (next is Load.Ready) {
+                val add = next.value.items.filterNot { it in now.items }
+                // A page with nothing new would be asked for again and again.
+                _results.value = Load.Ready(now.copy(items = now.items + add, next = next.value.next.takeIf { add.isNotEmpty() }))
+                _more.value = More.None
+            } else {
+                _more.value = More.Failed
+            }
+        }
+    }
+
+    /** Back to the start page: recent searches and Explore. */
+    fun reset() {
+        searchJob?.cancel()
+        moreJob?.cancel()
+        submitted = null
+        _more.value = More.None
+        _results.value = null
+        _filter.value = YtmClient.SearchFilter.All
     }
 
     fun setFilter(f: YtmClient.SearchFilter) {

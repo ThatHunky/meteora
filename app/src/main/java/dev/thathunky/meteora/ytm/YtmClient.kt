@@ -49,11 +49,18 @@ class YtmClient(
     /** Who YouTube thinks a signed-out caller is. Only for this run, and never sent with the account. */
     @Volatile private var visitor: String? = null
 
-    suspend fun search(query: String, filter: SearchFilter = SearchFilter.All): SearchResults =
+    /** [params]: what an earlier answer for this query gave for the filter ([SearchResults.filters]). */
+    suspend fun search(query: String, filter: SearchFilter = SearchFilter.All, params: String? = null): SearchResults =
         YtmParser.search(post("search", buildJsonObject {
             put("query", query)
-            filter.params?.let { put("params", it) }
+            (params ?: filter.params)?.let { put("params", it) }
         }))
+
+    /** The rows after [SearchResults.next]. */
+    suspend fun moreResults(token: PageToken): SearchResults {
+        val t = token.value.encodeURLParameter()
+        return YtmParser.search(post("search", buildJsonObject {}, query = "&ctoken=$t&continuation=$t&type=next"))
+    }
 
     suspend fun suggestions(input: String): List<String> =
         YtmParser.suggestions(post("music/get_search_suggestions", buildJsonObject { put("input", input) }))
@@ -428,13 +435,22 @@ class YtmClient(
         }.getOrNull()?.let { clientVersion = it }
     }
 
-    enum class SearchFilter(val params: String?) {
-        All(null),
+    /** [code]: how the params of this filter start, whatever the query. */
+    enum class SearchFilter(val params: String?, private val code: String?) {
+        All(null, null),
         // Filter params, each verified live on 2026-11-21 (see docs/api-notes.md).
-        Songs("EgWKAQIIAWoMEAMQBBAJEA4QChAF"),
-        Albums("EgWKAQIYAWoMEAMQBBAJEA4QChAF"),
-        Artists("EgWKAQIgAWoMEAMQBBAJEA4QChAF"),
-        Playlists("EgeKAQQoAEABagoQAxAEEAoQCRAF"),
+        Songs("EgWKAQIIAWoMEAMQBBAJEA4QChAF", "EgWKAQII"),
+        Videos("EgWKAQIQAWoMEAMQBBAJEA4QChAF", "EgWKAQIQ"),
+        Albums("EgWKAQIYAWoMEAMQBBAJEA4QChAF", "EgWKAQIY"),
+        Artists("EgWKAQIgAWoMEAMQBBAJEA4QChAF", "EgWKAQIg"),
+        Playlists("EgeKAQQoAEABagoQAxAEEAoQCRAF", "EgeKAQQoAE"),
+        FeaturedPlaylists("EgeKAQQoADgBagwQAxAEEAkQDhAKEAU%3D", "EgeKAQQoAD"),
+        Profiles("EgWKAQJYAWoMEAMQBBAJEA4QChAF", "EgWKAQJY"),
+        ;
+
+        companion object {
+            fun of(params: String): SearchFilter? = entries.firstOrNull { it.code != null && params.startsWith(it.code) }
+        }
     }
 
     companion object {

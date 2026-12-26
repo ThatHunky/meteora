@@ -784,3 +784,11 @@ Slice D, plan in `player-listening-plan.md`.
 - **Checked:** 395 unit tests (10 new) and the Rust core's. On the OP7T, signed in: History, a song's credits, Related, 1.5× speed, the timer stopping at the end of a track, the equalizer opening, clearing the queue, the settings page.
 - **Not checked:** counting plays (it writes to the owner's history) and removing from it; consistent volume by ear; the mobile data rules on mobile data; the timer in minutes and on the PC; "Recently played" on a phone; Ukrainian, large font.
 - **Building:** `-Pfast` signs the debug build with the release key, so it installs over the released app without waiting for the shrinker. The PC was short of memory while this was made, and builds took about five minutes.
+
+### Home, Explore and Search (2026-12-26)
+
+Slice E, plan in `home-search-plan.md`.
+
+- **New:** Home goes on as it is scrolled and has YouTube's mood chips; the Search tab opens on recent searches and Explore (new releases, charts, moods and genres); search filters for videos, community and featured playlists and profiles, results that go on, voice search.
+- **Checked:** 398 unit tests (3 new). On the OP7T, signed in: Home down to its end, Explore, Moods & genres and one mood, a search, its Videos filter far past the first page, recent searches.
+- **Not checked:** a Home chip, voice search, Charts and New releases pages, signed out on the phone, Ukrainian. The country of the charts cannot be chosen.
