@@ -14,7 +14,6 @@ import android.os.Bundle
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.flow.map
@@ -45,6 +44,7 @@ class MeteoraSessionService : MediaLibraryService() {
     @Inject lateinit var router: PlaybackRouter
     @Inject lateinit var tree: MediaTree
     @Inject lateinit var actions: MusicActions
+    @Inject lateinit var widgets: dev.thathunky.meteora.widget.Widgets
 
     private val scope = MainScope()
     private var session: MediaLibrarySession? = null
@@ -75,10 +75,8 @@ class MeteoraSessionService : MediaLibraryService() {
             }
         }
 
-        // The home-screen widget and the Quick Settings tile show the same.
-        scope.launch {
-            router.state.map(PlayerWidget::shown).distinctUntilChanged().collectLatest { PlayerWidget.show(this@MeteoraSessionService, it) }
-        }
+        // The home-screen widgets and the Quick Settings tile show the same.
+        widgets.follow(scope)
 
         scope.launch {
             router.target.collect { t ->
@@ -199,7 +197,7 @@ class MeteoraSessionService : MediaLibraryService() {
         session?.release()
         session = null
         remote?.release()
-        PlayerWidget.showStopped(this, PlayerWidget.shown(router.state.value).copy(playing = false))
+        widgets.drawStopped()
         if (holdingPc) router.pc.release()
         // The ExoPlayer belongs to LocalEngine (a singleton) and outlives the service.
         if (router.isPhone) router.local.pause()

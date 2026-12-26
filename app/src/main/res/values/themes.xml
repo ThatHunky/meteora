@@ -11,4 +11,36 @@
         <!-- Not windowNoDisplay: Android kills such an activity unless it finishes at once, and this one waits for the PC. -->
         <item name="android:backgroundDimEnabled">false</item>
     </style>
+
+    <!-- The home-screen widgets. -->
+    <style name="WidgetSurface">
+        <item name="android:background">@drawable/widget_background</item>
+        <item name="android:clipToOutline">true</item>
+        <item name="android:padding">12dp</item>
+    </style>
+    <style name="WidgetCover">
+        <item name="android:background">@drawable/widget_cover_shape</item>
+        <item name="android:clipToOutline">true</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:scaleType">centerCrop</item>
+        <item name="android:src">@drawable/widget_no_cover</item>
+    </style>
+    <style name="WidgetButton">
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/widget_text</item>
+    </style>
+    <style name="WidgetTitle">
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetSoft">
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text_soft</item>
+        <item name="android:textSize">14sp</item>
+    </style>
 </resources>

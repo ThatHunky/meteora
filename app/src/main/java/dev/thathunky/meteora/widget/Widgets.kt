@@ -1,0 +1,240 @@
+package dev.thathunky.meteora.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.os.PowerManager
+import android.os.SystemClock
+import android.service.quicksettings.TileService
+import android.text.format.DateUtils
+import android.util.LruCache
+import android.util.SizeF
+import android.view.View
+import android.widget.RemoteViews
+import androidx.media3.common.util.UnstableApi
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.size.Scale
+import coil3.toBitmap
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.thathunky.meteora.MeteoraActivity
+import dev.thathunky.meteora.R
+import dev.thathunky.meteora.data.PairedPcStore
+import dev.thathunky.meteora.data.PlaybackRouter
+import dev.thathunky.meteora.domain.LikeStatus
+import dev.thathunky.meteora.domain.withArtSize
+import dev.thathunky.meteora.playback.PlayTile
+import dev.thathunky.meteora.playback.PlayerWidget
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.reflect.KClass
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Draws the home-screen widgets. They follow the session service, which runs whenever something
+ * plays, on the phone or the PC (docs/widgets-plan.md). Always a whole update: loaded covers are
+ * kept, so a redraw has its cover at once and does not flash.
+ */
+@UnstableApi
+@Singleton
+class Widgets @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val router: PlaybackRouter,
+    private val pcs: PairedPcStore,
+) {
+    private val manager: AppWidgetManager get() = AppWidgetManager.getInstance(context)
+    private val covers = object : LruCache<String, Bitmap>(COVERS_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+
+    /** Whether a PC is paired, as last read. */
+    @Volatile private var paired = false
+
+    /** For the session service, as long as it lives. */
+    fun follow(scope: CoroutineScope) {
+        scope.launch {
+            router.state.map(NowShown::of).distinctUntilChanged().collect { TileService.requestListeningState(context, ComponentName(context, PlayTile::class.java)) }
+        }
+        scope.launch {
+            combine(router.state, router.target, pcs.pc) { _, _, pc -> paired = pc != null; player() }.distinctUntilChanged().collectLatest { drawPlayer() }
+        }
+        scope.launch {
+            counting.collectLatest { if (it) followPosition() }
+        }
+    }
+
+    /** Something plays and somebody can see it: only then does anything tick. */
+    private val counting: Flow<Boolean> by lazy {
+        combine(screenOn(), router.state.map { it?.isPlaying == true }.distinctUntilChanged()) { on, playing -> on && playing }.distinctUntilChanged()
+    }
+
+    private fun screenOn(): Flow<Boolean> = callbackFlow {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { trySend(intent.action == Intent.ACTION_SCREEN_ON) }
+        }
+        context.registerReceiver(receiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
+        trySend(context.getSystemService(PowerManager::class.java).isInteractive)
+        awaitClose { context.unregisterReceiver(receiver) }
+    }.conflate()
+
+    /** From the state as it is now: a widget was just placed, or what is shown is out of date. */
+    suspend fun drawAll() {
+        paired = pcs.pc.first() != null
+        drawPlayer()
+    }
+
+    /** At once, for a service that is going away. */
+    fun drawStopped() {
+        val p = player()
+        putPlayer(p.copy(now = p.now.copy(playing = false), counting = false))
+    }
+
+    // ---- Player ----
+
+    private fun player() = PlayerShown.of(router.state.value, router.isPhone, paired)
+
+    suspend fun drawPlayer() {
+        val p = player()
+        if (!putPlayer(p)) return
+        if (loadMissing(listOfNotNull(p.now.artwork), COVER_PX)) putPlayer(player())
+    }
+
+    @Volatile private var drawnSec = 0.0
+    @Volatile private var drawnAtMs = 0L
+
+    /** False: no such widget is on a home screen. */
+    private fun putPlayer(p: PlayerShown): Boolean = put(PlayerWidget::class) {
+        drawnAtMs = SystemClock.elapsedRealtime()
+        drawnSec = router.state.value?.progressAt(drawnAtMs) ?: 0.0
+        fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
+            now(p.now)
+            extras(p)
+        }
+        // The launcher takes the largest that fits. Sizes in dp.
+        RemoteViews(
+            mapOf(
+                SizeF(100f, 40f) to views(R.layout.widget_player_small),
+                SizeF(210f, 40f) to views(R.layout.widget_player).apply { setViewVisibility(R.id.widget_previous, View.GONE) },
+                SizeF(350f, 40f) to views(R.layout.widget_player),
+                SizeF(230f, 124f) to views(R.layout.widget_player_rows),
+                SizeF(230f, 168f) to views(R.layout.widget_player_full),
+                SizeF(230f, 280f) to views(R.layout.widget_player_large),
+            ),
+        )
+    }
+
+    /** The clock counts by itself; the bar has to be moved. */
+    private suspend fun followPosition() {
+        while (placed(PlayerWidget::class).isNotEmpty()) {
+            delay(1_000)
+            val s = router.state.value ?: continue
+            val now = SystemClock.elapsedRealtime()
+            if (now - drawnAtMs >= BAR_EVERY_MS || seeked(drawnSec, drawnAtMs, s.progressAt(now), now, s.speed)) putPlayer(player())
+        }
+    }
+
+    private fun RemoteViews.extras(p: PlayerShown) {
+        val something = p.now.title != null
+        setViewVisibility(R.id.widget_like, if (something && p.like != LikeStatus.Unknown) View.VISIBLE else View.INVISIBLE)
+        val liked = p.like == LikeStatus.Like
+        icon(R.id.widget_like, if (liked) R.drawable.ic_like_on else R.drawable.ic_like, if (liked) R.string.action_unlike else R.string.action_like, liked)
+        setOnClickPendingIntent(R.id.widget_like, WidgetPress.intent(context, WidgetPress.LIKE))
+        when (p.onPhone) {
+            null -> icon(R.id.widget_other, R.drawable.ic_shuffle, R.string.shuffle, p.shuffle)
+            true -> icon(R.id.widget_other, R.drawable.ic_phone, R.string.widget_to_pc)
+            false -> icon(R.id.widget_other, R.drawable.ic_pc, R.string.widget_to_phone)
+        }
+        setOnClickPendingIntent(R.id.widget_other, WidgetPress.intent(context, if (p.onPhone == null) WidgetPress.SHUFFLE else WidgetPress.OTHER_TARGET))
+
+        setViewVisibility(R.id.widget_progress_row, if (something && p.lengthSec > 0) View.VISIBLE else View.INVISIBLE)
+        setProgressBar(R.id.widget_progress, 1000, progressOf1000(drawnSec, p.lengthSec), false)
+        setChronometer(R.id.widget_position, drawnAtMs - (drawnSec * 1000).toLong(), null, p.counting)
+        setTextViewText(R.id.widget_length, DateUtils.formatElapsedTime(p.lengthSec.toLong()))
+    }
+
+    // ---- What they share ----
+
+    private fun placed(widget: KClass<out AppWidgetProvider>): IntArray = manager.getAppWidgetIds(ComponentName(context, widget.java))
+
+    private fun put(widget: KClass<out AppWidgetProvider>, views: () -> RemoteViews): Boolean {
+        val ids = placed(widget)
+        if (ids.isEmpty()) return false
+        manager.updateAppWidget(ids, views())
+        return true
+    }
+
+    /** The cover, the words, and play, next and previous where the layout has them. */
+    private fun RemoteViews.now(n: NowShown) {
+        cover(R.id.widget_cover, n.artwork, COVER_PX)
+        setTextViewText(R.id.widget_title, n.title ?: context.getString(R.string.widget_nothing))
+        setTextViewText(R.id.widget_artist, n.artist)
+        setViewVisibility(R.id.widget_artist, if (n.artist.isEmpty()) View.GONE else View.VISIBLE)
+        setImageViewResource(R.id.widget_toggle, if (n.playing) R.drawable.ic_pause else R.drawable.ic_play)
+        setContentDescription(R.id.widget_toggle, context.getString(if (n.playing) R.string.action_pause else R.string.action_play))
+        // Nothing to go on with: open the app instead.
+        setOnClickPendingIntent(R.id.widget_toggle, if (n.title == null) open() else WidgetPress.intent(context, WidgetPress.TOGGLE))
+        setOnClickPendingIntent(R.id.widget_next, WidgetPress.intent(context, WidgetPress.NEXT))
+        setOnClickPendingIntent(R.id.widget_previous, WidgetPress.intent(context, WidgetPress.PREVIOUS))
+        setOnClickPendingIntent(R.id.widget_root, open())
+    }
+
+    private fun RemoteViews.icon(id: Int, image: Int, label: Int, on: Boolean = false) {
+        setImageViewResource(id, image)
+        setContentDescription(id, context.getString(label))
+        setColor(id, "setColorFilter", if (on) R.color.widget_accent else R.color.widget_text)
+    }
+
+    private fun RemoteViews.cover(id: Int, url: String?, px: Int) {
+        val bitmap = url?.let { covers[key(it, px)] }
+        if (bitmap != null) setImageViewBitmap(id, bitmap) else setImageViewResource(id, R.drawable.widget_no_cover)
+    }
+
+    private fun open() = PendingIntent.getActivity(
+        context, 1, Intent(context, MeteoraActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun key(url: String, px: Int) = "$px $url"
+
+    /** True when a cover that was missing is there now. */
+    private suspend fun loadMissing(urls: List<String>, px: Int): Boolean {
+        val missing = urls.distinct().filter { covers[key(it, px)] == null }
+        if (missing.isEmpty()) return false
+        val loader = SingletonImageLoader.get(context)
+        withTimeoutOrNull(5_000) {
+            missing.forEach { url ->
+                launch {
+                    // Filled, not fitted: a video's picture is wide, and the widget crops it.
+                    val request = ImageRequest.Builder(context).data(url.withArtSize(px)).size(px).scale(Scale.FILL).allowHardware(false).build()
+                    (loader.execute(request) as? SuccessResult)?.image?.toBitmap()?.let { covers.put(key(url, px), it) }
+                }
+            }
+        }
+        return missing.any { covers[key(it, px)] != null }
+    }
+
+    private companion object {
+        const val COVERS_BYTES = 8 * 1024 * 1024
+        const val COVER_PX = 480
+        const val BAR_EVERY_MS = 5_000L
+    }
+}

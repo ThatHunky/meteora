@@ -15,19 +15,35 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Sends one command from outside the app (widget, tile), with the session service up while it does. */
+/** Does something from outside the app (widget, tile), with the session service up while it does. */
 @UnstableApi
 object SessionControl {
-    suspend fun send(context: Context, router: PlaybackRouter, command: Command) = withContext(Dispatchers.Main) {
+    suspend fun send(context: Context, router: PlaybackRouter, command: Command) {
+        run(context, router) { router.send(command) }
+    }
+
+    /**
+     * The service is held for a second after [block], and until [until] is true, 5 s at most: it ends
+     * when nothing holds it and nothing plays, and takes the playback that was about to start with it.
+     * False: the PC was not there, or [until] never came true.
+     */
+    suspend fun run(
+        context: Context,
+        router: PlaybackRouter,
+        needsPc: Boolean = !router.isPhone,
+        until: () -> Boolean = { true },
+        block: () -> Unit,
+    ): Boolean = withContext(Dispatchers.Main) {
         val app = context.applicationContext
         val controller = withTimeoutOrNull(3_000) {
             MediaController.Builder(app, SessionToken(app, ComponentName(app, MeteoraSessionService::class.java))).buildAsync().await()
         }
         try {
             // The service connects to the PC; the command has to wait for that.
-            if (!router.isPhone) withTimeoutOrNull(4_000) { router.pc.connection.first { it is ConnectionState.Connected } } ?: return@withContext
-            router.send(command)
+            if (needsPc) withTimeoutOrNull(4_000) { router.pc.connection.first { it is ConnectionState.Connected } } ?: return@withContext false
+            block()
             delay(1_000)
+            withTimeoutOrNull(4_000) { while (!until()) delay(200); true } == true
         } finally {
             controller?.release()
         }

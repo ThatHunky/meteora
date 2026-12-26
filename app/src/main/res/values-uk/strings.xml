@@ -586,8 +586,13 @@
     <string name="device_pc">ПК не може відтворити файли з телефона. Спершу перемкни відтворення на телефон.</string>
     <string name="captions_off">Без субтитрів</string>
     <string name="captions_in">Субтитри: %1$s</string>
+    <string name="widget_player">Плеєр</string>
+    <string name="widget_sample_title">Назва пісні</string>
+    <string name="widget_sample_artist">Виконавець</string>
+    <string name="widget_to_phone">Грає на ПК. Перенести на цей телефон</string>
+    <string name="widget_to_pc">Грає на цьому телефоні. Перенести на ПК</string>
     <string name="widget_nothing">Нічого не грає</string>
-    <string name="widget_description">Що грає на телефоні чи ПК, з кнопками відтворення, далі й назад</string>
+    <string name="widget_description">Що грає на телефоні чи ПК, з кнопками керування</string>
 
     <!-- Comments and activity (docs/comments-plan.md) -->
     <string name="action_comments">Коментарі</string>

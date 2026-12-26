@@ -577,8 +577,13 @@
     <string name="device_pc">The PC cannot play files from this phone. Switch playback to the phone first.</string>
     <string name="captions_off">Captions off</string>
     <string name="captions_in">Captions: %1$s</string>
+    <string name="widget_player">Player</string>
+    <string name="widget_sample_title">Song title</string>
+    <string name="widget_sample_artist">Artist</string>
+    <string name="widget_to_phone">Plays on the PC. Move to this phone</string>
+    <string name="widget_to_pc">Plays on this phone. Move to the PC</string>
     <string name="widget_nothing">Nothing playing</string>
-    <string name="widget_description">What plays, on the phone or the PC, with play, next and previous</string>
+    <string name="widget_description">What plays, on the phone or the PC, with its controls</string>
 
     <!-- Comments and activity (docs/comments-plan.md) -->
     <string name="action_comments">Comments</string>
