@@ -184,7 +184,7 @@ class LibraryViewModel @Inject constructor(
         if (signedIn.value && loadedAt != 0L && (library.version != loadedVersion || SystemClock.elapsedRealtime() - loadedAt > OLD_MS)) load(quiet = true)
     }
 
-    /** [quiet]: the lists that show stay until the new ones are whole, and stay if those fail. */
+    /** [quiet]: the lists that show stay until the new ones are whole (liked songs get their new start at once), and stay if those fail. */
     private fun load(quiet: Boolean) {
         job?.cancel()
         moreJob?.cancel()
@@ -194,7 +194,12 @@ class LibraryViewModel @Inject constructor(
         job = viewModelScope.launch {
             val liked = launch {
                 if (quiet && _liked.value is Load.Ready) {
-                    val fresh = loading { ytm.whole(ytm.likedSongs()) }
+                    val fresh = loading {
+                        val first = ytm.likedSongs()
+                        // Thousands of likes take half a minute to read; what is new is on the first page.
+                        (_liked.value as? Load.Ready)?.let { _liked.value = Load.Ready(it.value.withNewStart(first)) }
+                        ytm.whole(first)
+                    }
                     if (fresh is Load.Ready) {
                         _liked.value = fresh
                         _likedMore.value = More.None

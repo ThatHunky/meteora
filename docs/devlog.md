@@ -845,3 +845,11 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **Wrong, not fixed:** the number on the Subscribe button stays as it was until the page is read again.
 - **Seen in the code, not tried:** a like from the phone's player does not mark the library lists as out of date (`LocalEngine.rate` leaves `LibraryActions.version` alone), so Liked songs can miss it for up to 30 seconds.
 - **Not tried:** dislike, saving a playlist, liking from a song's menu, and the same actions while the PC plays.
+
+### Liked songs newest first (2026-12-26)
+
+- **The first reading was wrong.** The list was not oldest first: YouTube had it in "Top voted" order, which puts a new like last. Turning it round would have been wrong too. The page has a sort menu of its own, and the app now asks for its "Newest first" (`docs/api-notes.md`, "Playlist order"). Asking did not change the order YouTube uses by default.
+- **A new like was late for another reason as well.** Coming back to Library read every page of the list before showing anything, more than 34 seconds here. The first page now goes on top at once (`CollectionPage.withNewStart`) and the rest follows. A like from the phone's player also marks the lists as out of date.
+- **The number on Subscribe** moves with the tap when YouTube gives it in full; "5.48M" stays.
+- **Checked on the OP7T:** the newest like is on top and Play starts with it; a like and its removal were in the list at the first look after opening Library; 81 went to 82 and back to 81. The test like and subscription were undone.
+- **Not checked:** the order on the PC, and an account whose own order is another one.

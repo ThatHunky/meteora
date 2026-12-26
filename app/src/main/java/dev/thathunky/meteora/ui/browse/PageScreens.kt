@@ -453,7 +453,7 @@ fun ArtistScreen(
                                 val on = changed[LibraryActions.channelKey(s.channelId)] ?: s.subscribed
                                 val label = stringResource(if (on) R.string.action_subscribed else R.string.action_subscribe)
                                 MButton(
-                                    listOfNotNull(label, s.count).joinToString(" · "),
+                                    listOfNotNull(label, s.countNow(on)).joinToString(" · "),
                                     onClick = { actionsVm.actions.library.setSubscribed(s.channelId, !on) },
                                     kind = if (on) ButtonKind.Tonal else ButtonKind.Outlined,
                                     modifier = Modifier.height(56.dp),

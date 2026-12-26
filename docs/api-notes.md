@@ -210,7 +210,7 @@ Prior art to read, not copy: ytmusicapi (Python), Metrolist / InnerTune (Kotlin)
 | Feature | Endpoint | Key params |
 |---|---|---|
 | Home | `browse` | `browseId: "FEmusic_home"`; continuations for more shelves |
-| Liked songs | `browse` | `browseId: "VLLM"` |
+| Liked songs | `browse` | `browseId: "VLLM"`, `params: "oAYBwgYCIgDaCAQIAhAD"` for newest first (see "Playlist order") |
 | Library playlists | `browse` | `browseId: "FEmusic_liked_playlists"` |
 | Library albums *(v1.1)* | `browse` | `browseId: "FEmusic_liked_albums"` |
 | Library artists *(v1.1)* | `browse` | `browseId: "FEmusic_library_corpus_track_artists"` |
@@ -265,6 +265,12 @@ Parsing: renderers such as `musicCarouselShelfRenderer`, `musicTwoRowItemRendere
 - **Licence:** GPL‑3.0, compatible with Meteora.
 
 **Like status in a queue response (signed in, probed 2026‑11‑21):** `playlistPanelVideoRenderer` items have no `likeStatus`. Each has a `toggleMenuServiceItemRenderer` whose `defaultIcon.iconType` is `UNFAVORITE` when the track is liked and `FAVORITE` when it is not (signed out, always `FAVORITE`). `playerOverlays.playerOverlayRenderer…likeButtonRenderer` gives `likeStatus` (`LIKE` / `DISLIKE` / `INDIFFERENT`) and `target.videoId` for the current track only. `like/like`, `like/dislike` and `like/removelike` with `{"target":{"videoId":…}}` change it; confirmed by reading the overlay back.
+
+**Playlist order (signed in, probed 2026‑12‑26):** a playlist page carries its own sort menu, `sortFilterSubMenuRenderer`, with `selected` on the order in use.
+- Liked songs without `params` came back as "Top voted" on the account probed, which puts a new like last. The menu also has Default ordering, Newest first, Oldest first, Title, Artist and Album (names follow `hl`).
+- Each item names an entity command (`executeEntityCommand.commandEntityKey`, found under `commandEntity`) that holds a `reloadContinuationData` token. The token is only the browse id and a `params` value, so `browse` with that `params` gives the same page, and its next pages keep the order.
+- Asking for an order is not remembered: the next plain `browse` was "Top voted" again.
+- The `next` queue for `LM` came newest first with or without `params`.
 
 **Queues:** `POST music.youtube.com/youtubei/v1/next` with `{videoId?, playlistId, isAudioOnly, enablePersistentPlaylistPanel}`.
 - **Response:** `playlistPanelVideoRenderer` items, with `selected:true` on the starting track.

@@ -62,6 +62,36 @@ class PagingTest {
         assertFalse(requests[1].bodyText().contains("browseId"))
     }
 
+    @Test fun `liked songs are asked for newest first`() = runTest {
+        val c = client(page(row("new") + "," + next("P2")), more(row("old")))
+        assertEquals(listOf("new", "old"), c.whole(c.likedSongs()).tracks.map { it.videoId })
+        assertTrue(requests[0].bodyText().contains("\"browseId\":\"VLLM\""))
+        assertTrue(requests[0].bodyText().contains("\"params\":\"${YtmClient.NEWEST_FIRST_PARAMS}\""))
+    }
+
+    @Test fun `a new like shows before the whole list is read again`() {
+        fun list(vararg ids: String, next: String? = null) = YtmParser.collection(parse(page(ids.joinToString(",") { row(it) } + (next?.let { "," + next(it) } ?: ""))))
+        fun CollectionPage.ids() = tracks.map { it.videoId }
+        val shown = list("c", "b", "a", "z", "y")
+        assertEquals(listOf("new", "c", "b", "a", "z", "y"), shown.withNewStart(list("new", "c", "b", next = "P2")).ids())
+        // "c" was unliked: it does not come back further down.
+        assertEquals(listOf("b", "a", "z", "y"), shown.withNewStart(list("b", "a", next = "P2")).ids())
+        // Nothing in common, or the first page is the whole list.
+        assertEquals(listOf("n", "c", "b", "a", "z", "y"), shown.withNewStart(list("n", next = "P2")).ids())
+        assertEquals(listOf("b"), shown.withNewStart(list("b")).ids())
+    }
+
+    @Test fun `the subscriber number follows this account's own change`() {
+        val s = Subscription("UC1", subscribed = false, count = "81")
+        assertEquals("82", s.countNow(true))
+        assertEquals("81", s.countNow(false))
+        assertEquals("81", s.copy(subscribed = true, count = "82").countNow(false))
+        assertEquals("0", s.copy(subscribed = true, count = "0").countNow(false))
+        // Shortened: one more or less does not show.
+        assertEquals("5.48M", s.copy(count = "5.48M").countNow(true))
+        assertNull(s.copy(count = null).countNow(true))
+    }
+
     @Test fun `the section list's token leads to related playlists, not to tracks`() {
         assertNull(YtmParser.collection(parse(page(row("a")))).next)
     }

@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
 class LibraryListsViewModel @Inject constructor(val prefs: LibraryPrefs) : ViewModel()
 
 /**
- * Library → Liked songs: YouTube's order (most recently liked first) unless sorted by title,
+ * Library → Liked songs: most recently liked first unless sorted by title,
  * artist or album, which add sticky headers and, when long, the letter index. Play and Shuffle
  * play the whole liked list whatever the sort.
  */

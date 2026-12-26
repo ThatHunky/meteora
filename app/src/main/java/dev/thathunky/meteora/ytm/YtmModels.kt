@@ -214,6 +214,16 @@ data class CollectionPage(
     val own: OwnPlaylist? = null,
 ) {
     operator fun plus(more: TrackPage) = copy(tracks = tracks + more.tracks, next = more.next)
+
+    /**
+     * This list, newest first, with its start as it is now: [first] is its first page, just read.
+     * What [first] does not have, though it stood among tracks that it does have, is gone.
+     */
+    fun withNewStart(first: CollectionPage): CollectionPage {
+        if (first.next == null) return first
+        val fresh = first.tracks.mapTo(HashSet()) { it.videoId }
+        return copy(tracks = first.tracks + tracks.drop(tracks.indexOfLast { it.videoId in fresh } + 1))
+    }
 }
 
 /**
@@ -239,7 +249,13 @@ data class ArtistPage(
 )
 
 /** [channelId] is the subscribe button's own: it can differ from the artist page's browse id. */
-data class Subscription(val channelId: String, val subscribed: Boolean, val count: String?)
+data class Subscription(val channelId: String, val subscribed: Boolean, val count: String?) {
+    /** [count] with this account's own change since the page was read. A shortened one ("5.48M") stays. */
+    fun countNow(on: Boolean): String? {
+        val exact = count?.toLongOrNull() ?: return count
+        return if (on == subscribed) count else (if (on) exact + 1 else exact - 1).coerceAtLeast(0).toString()
+    }
+}
 
 /** A watch queue from the `next` endpoint; [startIndex] is the item the player starts on. */
 /** [likes]: video id → like status, for the tracks the response says it for (signed in only). */

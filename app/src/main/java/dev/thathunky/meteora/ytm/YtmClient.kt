@@ -266,7 +266,11 @@ class YtmClient(
         }.status.isSuccess()
     }
 
-    suspend fun likedSongs(): CollectionPage = YtmParser.collection(browse("VLLM"))
+    /**
+     * The newest like first. Asked for by name: without it YouTube uses an order of its own choosing
+     * ("Top voted" on the account probed), which puts a new like last. Asking does not change that.
+     */
+    suspend fun likedSongs(): CollectionPage = YtmParser.collection(browse("VLLM", NEWEST_FIRST_PARAMS))
 
     /** The next tracks of a playlist page, from [CollectionPage.next]. */
     suspend fun moreTracks(token: PageToken): TrackPage = YtmParser.trackPage(browseMore(token))
@@ -494,6 +498,8 @@ class YtmClient(
         }
         /** The web player's "Shuffle play": the whole list in random order, over all its pages (docs/bugfix-plan.md). */
         const val SHUFFLE_PARAMS = "wAEB8gECKAE%3D"
+        /** A playlist page's "Newest first", from its own sort menu (docs/api-notes.md). */
+        const val NEWEST_FIRST_PARAMS = "oAYBwgYCIgDaCAQIAhAD"
         /** Logcat tag for the feedback call's outcome (never its token). */
         const val FEEDBACK_TAG = "YtmFeedback"
         private const val BASE = "$ORIGIN/youtubei/v1"

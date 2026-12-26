@@ -31,6 +31,25 @@ object LikeProbe {
             }
         }
         walk(root, "")
+        // The page's own sort menu: its names, which is chosen, and what choosing one sends. Long tokens are cut.
+        fun cut(e: kotlinx.serialization.json.JsonElement): String = when (e) {
+            is JsonObject -> e.filterKeys { "racking" !in it && it != "accessibility" }.entries.joinToString(",", "{", "}") { "${it.key}:${cut(it.value)}" }
+            is JsonArray -> e.joinToString(",", "[", "]") { cut(it) }
+            else -> e.toString().let { if (it.length > 40) it.take(12) + "…" + it.length else it }
+        }
+        root.findAll("sortFilterSubMenuRenderer").forEach { m ->
+            Log.i(TAG, "shape sort title=${m["title"].runsText()}")
+            (m["subMenuItems"] as? JsonArray)?.forEach { Log.i(TAG, "shape sort item ${cut(it)}".take(1500)) }
+            val keys = m.findAll("executeEntityCommand").mapNotNull { it.str("commandEntityKey") }.toSet()
+            fun hunt(e: kotlinx.serialization.json.JsonElement) {
+                when (e) {
+                    is JsonObject -> if (e.str("entityKey") in keys) Log.i(TAG, "shape sort does ${cut(e)}".take(3000)) else e.values.forEach(::hunt)
+                    is JsonArray -> e.forEach(::hunt)
+                    else -> Unit
+                }
+            }
+            hunt(root)
+        }
         // Few or no renderers: the key paths themselves.
         fun keys(e: kotlinx.serialization.json.JsonElement, path: String, depth: Int) {
             when (e) {

@@ -148,6 +148,7 @@ class LocalEngine @Inject constructor(
     private val listening: ListeningStore,
     private val reporter: PlayReporter,
     private val resume: ResumeStore,
+    private val library: dev.thathunky.meteora.data.LibraryActions,
 ) {
     private val _state = MutableStateFlow<PlaybackState?>(null)
     val state: StateFlow<PlaybackState?> = _state.asStateFlow()
@@ -1056,7 +1057,8 @@ class LocalEngine @Inject constructor(
         ratedHere.add(id)
         publish()
         scope.launch {
-            runCatching { ytm.rate(id, next) }.onFailure {
+            // The Liked list has to be read again.
+            runCatching { ytm.rate(id, next) }.onSuccess { library.touched() }.onFailure {
                 // YouTube did not take it: show the old status again, and let its answer count again.
                 withContext(Dispatchers.Main) {
                     likes[id] = now
