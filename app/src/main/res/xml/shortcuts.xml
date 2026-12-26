@@ -7,7 +7,7 @@
         <intent
             android:action="dev.thathunky.meteora.OPEN"
             android:data="meteora-open:search"
-            android:targetClass="dev.thathunky.meteora.MainActivity"
+            android:targetClass="dev.thathunky.meteora.MeteoraActivity"
             android:targetPackage="dev.thathunky.meteora" />
     </shortcut>
     <shortcut
@@ -17,7 +17,7 @@
         <intent
             android:action="dev.thathunky.meteora.OPEN"
             android:data="meteora-open:library"
-            android:targetClass="dev.thathunky.meteora.MainActivity"
+            android:targetClass="dev.thathunky.meteora.MeteoraActivity"
             android:targetPackage="dev.thathunky.meteora" />
     </shortcut>
     <shortcut
@@ -27,7 +27,7 @@
         <intent
             android:action="dev.thathunky.meteora.OPEN"
             android:data="meteora-open:downloads"
-            android:targetClass="dev.thathunky.meteora.MainActivity"
+            android:targetClass="dev.thathunky.meteora.MeteoraActivity"
             android:targetPackage="dev.thathunky.meteora" />
     </shortcut>
 </shortcuts>

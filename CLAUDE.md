@@ -69,6 +69,8 @@ One player UI drives two playback targets. Everything goes through `data/Playbac
 - **`PlaybackState` changes several times a second** while the PC plays. Composables high in the tree must read narrow derived flows (`ShellViewModel.hasTrack`), not the whole state, and per-frame values (seek position, shape morph) are read inside draw or layer lambdas.
 - **Cleartext HTTP** is allowed app-wide for the companion server only; `companion/HostPolicy` restricts it to private, link-local and tailnet hosts. YouTube clients are built with TLS-only connection specs.
 
+- **Launcher entries:** `.MainActivity` and `.DarkIcon` are activity-aliases (the app icon choice); the real activity is `MeteoraActivity`. Do not rename the aliases: people's home-screen icons point at them. Code opens `MeteoraActivity`, never an alias, as one of them is always off.
+
 ## Text and strings
 
 Every user-facing string exists in English (`res/values/strings.xml`) and Ukrainian (`res/values-uk/strings.xml`). The app is not affiliated with YTMDesktop, YouTube or Google, and says so on the pairing, sign-in and settings screens (`R.string.disclaimer`). It is sideload-only: phone playback is against YouTube's terms.

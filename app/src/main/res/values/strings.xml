@@ -147,6 +147,8 @@
     <string name="style_retro">Retro</string>
     <string name="style_soft">Soft</string>
     <string name="appearance_artwork_fixed">The %1$s style sets its own shape.</string>
+    <string name="appearance_icon">App icon</string>
+    <string name="appearance_icon_note">Meteora closes when you change the icon. Music that is playing goes on.</string>
     <string name="appearance_fixed_theme">This theme has its own mode and background.</string>
     <!-- Settings categories -->
     <string name="settings_playback">Playback</string>

@@ -870,3 +870,13 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - The owner found the gradient version too colourful and sloppy, and preferred the sketch with sound waves beside the play button.
 - **Now:** a play button with one wave on each side. Three flat colours: off-white, black and one orange-red. The waves share the button's centre, and the gap is as wide as the wave. A second pair of waves was tried and blurred at small sizes.
 - **Checked:** the icon on the OP7T's App info page. Not checked on a phone: the themed version and other launcher shapes.
+
+### A dark icon to choose (2026-12-26)
+
+- **Settings → Appearance → App icon:** Light, or Dark (black ground, white button, orange-red triangle). Plan: `docs/app-icon-plan.md`.
+- **Each icon is a launcher entry of its own,** and exactly one is on. The real activity is now `MeteoraActivity`; the light entry kept the name `MainActivity`, meant to keep icons already on a home screen.
+- **Android closes the app on a switch,** because the entry it was opened from is gone. The setting says so. Playing music goes on; with nothing playing, the media session ends, as when the app is swiped away.
+- **Shortcut icons were blank:** white symbols on the launcher's white disc. They have a dark ground now.
+- **The widget's empty cover** used the icon's front layer, whose black waves would be lost on a dark widget. It has its own drawable with waves that follow light and dark.
+- **Similar icons:** a play button between sound waves is common in stock icon sets. No app with this icon turned up in a few image and Google Play searches. That is not a trademark check.
+- **Checked:** 428 tests; on the OP7T, updated over the old build, Dark and back to Light, one entry in the app drawer each time, Dark kept over an update, a song played on through the switch, shortcut icons, the Library shortcut. **Not checked:** an icon placed on a home screen, the widget, themed icons, other launchers, Android 12.

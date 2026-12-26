@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's mark, for a widget with no cover: the waves follow light and dark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M71.89,36.11A25.3,25.3 0 0 1 71.89,71.89M36.11,36.11A25.3,25.3 0 0 0 36.11,71.89"
+        android:strokeColor="@color/widget_text" android:strokeWidth="5.8" />
+    <path android:pathData="M37.4,54a16.6,16.6 0 1 1 33.2,0a16.6,16.6 0 1 1 -33.2,0Z" android:fillColor="#FFE8431F" />
+    <path android:pathData="M49.30,47.81Q49.30,45.86 50.99,46.84L61.71,53.02Q63.40,54.00 61.71,54.98L50.99,61.16Q49.30,62.14 49.30,60.19Z"
+        android:fillColor="#FFF3F3F1" />
+</vector>

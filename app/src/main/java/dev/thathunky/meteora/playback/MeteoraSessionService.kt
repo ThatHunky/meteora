@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.flow.map
 import dagger.hilt.android.AndroidEntryPoint
-import dev.thathunky.meteora.MainActivity
+import dev.thathunky.meteora.MeteoraActivity
 import dev.thathunky.meteora.data.MusicActions
 import dev.thathunky.meteora.data.PlaybackRouter
 import dev.thathunky.meteora.data.PlaybackTarget
@@ -59,7 +59,7 @@ class MeteoraSessionService : MediaLibraryService() {
         val remote = RemotePlayer(router.pc).also { this.remote = it }
         val open = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, MeteoraActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val initial = if (router.isPhone) router.local.player else remote

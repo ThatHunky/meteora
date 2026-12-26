@@ -16,7 +16,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import dagger.hilt.android.AndroidEntryPoint
-import dev.thathunky.meteora.MainActivity
+import dev.thathunky.meteora.MeteoraActivity
 import dev.thathunky.meteora.R
 import dev.thathunky.meteora.companion.Command
 import dev.thathunky.meteora.data.PlaybackRouter
@@ -99,7 +99,7 @@ class PlayerWidget : AppWidgetProvider() {
             setTextViewText(R.id.widget_title, s.title ?: context.getString(R.string.widget_nothing))
             setTextViewText(R.id.widget_artist, s.artist)
             setViewVisibility(R.id.widget_artist, if (s.artist.isEmpty()) View.GONE else View.VISIBLE)
-            if (cover != null) setImageViewBitmap(R.id.widget_cover, cover) else setImageViewResource(R.id.widget_cover, R.drawable.ic_launcher_foreground)
+            if (cover != null) setImageViewBitmap(R.id.widget_cover, cover) else setImageViewResource(R.id.widget_cover, R.drawable.widget_no_cover)
             setOnClickPendingIntent(R.id.widget_root, open(context))
             toggle(context, s)
             setOnClickPendingIntent(R.id.widget_next, press(context, NEXT))
@@ -113,7 +113,7 @@ class PlayerWidget : AppWidgetProvider() {
             setOnClickPendingIntent(R.id.widget_toggle, if (s.title == null) open(context) else press(context, TOGGLE))
         }
 
-        private fun open(context: Context) = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        private fun open(context: Context) = PendingIntent.getActivity(context, 1, Intent(context, MeteoraActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         private fun press(context: Context, action: String) =
             PendingIntent.getBroadcast(context, 0, Intent(context, PlayerWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

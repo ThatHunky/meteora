@@ -1,6 +1,7 @@
 package dev.thathunky.meteora.ui.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -52,6 +54,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -65,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.thathunky.meteora.R
 import dev.thathunky.meteora.ui.theme.AllThemes
+import dev.thathunky.meteora.ui.theme.AppIcon
+import dev.thathunky.meteora.ui.theme.AppIconStore
 import dev.thathunky.meteora.ui.theme.AppTheme
 import dev.thathunky.meteora.ui.theme.ArtworkShape
 import dev.thathunky.meteora.ui.theme.LocalAlbumSeed
@@ -89,13 +95,14 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Passes [ThemeStore] through; the activity and Settings each get their own instance of this. */
 @HiltViewModel
-class AppearanceViewModel @Inject constructor(private val store: ThemeStore) : ViewModel() {
+class AppearanceViewModel @Inject constructor(private val store: ThemeStore, private val icons: AppIconStore) : ViewModel() {
     val themeId: StateFlow<String> = store.themeId
     val mode: StateFlow<ThemeMode> = store.mode
     val pureBlack: StateFlow<Boolean> = store.pureBlack
     val artworkShape: StateFlow<ArtworkShape> = store.artworkShape
     val look: StateFlow<LookId?> = store.look
     val custom: StateFlow<List<AppTheme.Fixed>> = store.custom
+    val icon: StateFlow<AppIcon> = icons.icon
 
     fun setTheme(id: String) = store.setThemeId(id)
     fun setMode(m: ThemeMode) = store.setMode(m)
@@ -104,6 +111,7 @@ class AppearanceViewModel @Inject constructor(private val store: ThemeStore) : V
     fun setLook(l: LookId?) = store.setLook(l)
     fun saveTheme(t: AppTheme.Fixed) = store.saveCustom(t)
     fun deleteTheme(id: String) = store.deleteCustom(id)
+    fun setIcon(i: AppIcon) = icons.set(i)
 }
 
 @Composable
@@ -179,6 +187,41 @@ fun AppearanceSection(onEditTheme: (String?) -> Unit, vm: AppearanceViewModel = 
             enabled = look.artworkSetting,
         )
         if (!look.artworkSetting) SettingsNote(stringResource(R.string.appearance_artwork_fixed, stringResource(lookName(look.id))))
+        SettingsGroupTitle(stringResource(R.string.appearance_icon))
+        val icon by vm.icon.collectAsStateWithLifecycle()
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppIcon.entries.forEach { IconChoice(it, selected = it == icon) { vm.setIcon(it) } }
+        }
+        SettingsNote(stringResource(R.string.appearance_icon_note))
+    }
+}
+
+/** A launcher icon as a round launcher shows it, with its name. */
+@Composable
+private fun IconChoice(icon: AppIcon, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.clip(RoundedCornerShape(16.dp)).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier
+                .border(2.dp, if (selected) colors.primary else Color.Transparent, CircleShape)
+                .padding(5.dp)
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(colorResource(icon.ground)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Launchers show the middle 72 of the icon's 108 dp.
+            Image(painterResource(icon.mark), contentDescription = null, modifier = Modifier.requiredSize(96.dp))
+        }
+        Text(
+            stringResource(if (icon == AppIcon.Light) R.string.mode_light else R.string.mode_dark),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+        )
     }
 }
 

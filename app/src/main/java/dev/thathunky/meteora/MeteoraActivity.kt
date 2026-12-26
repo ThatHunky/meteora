@@ -40,7 +40,7 @@ import javax.inject.Inject
 // AppCompatActivity (not ComponentActivity) so per-app locales work on Android 12.
 @UnstableApi
 @AndroidEntryPoint
-class MainActivity : AppCompatActivity() {
+class MeteoraActivity : AppCompatActivity() {
 
     @Inject lateinit var router: PlaybackRouter
     @Inject lateinit var launches: dev.thathunky.meteora.data.LaunchRequests
