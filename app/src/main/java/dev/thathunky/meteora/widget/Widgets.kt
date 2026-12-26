@@ -40,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -79,9 +80,15 @@ class Widgets @Inject constructor(
             combine(router.state, router.target, pcs.pc) { _, _, pc -> paired = pc != null; player() }.distinctUntilChanged().collectLatest { drawPlayer() }
         }
         scope.launch {
-            counting.collectLatest { if (it) followPosition() }
+            combine(counting, placings) { on, _ -> on }.collectLatest { if (it) followPosition() }
+        }
+        scope.launch {
+            router.state.map(UpNextShown::of).distinctUntilChanged().collectLatest { drawUpNext() }
         }
     }
+
+    /** Counts widgets being placed, so that what ticks looks again whether there is one. */
+    private val placings = MutableStateFlow(0)
 
     /** Something plays and somebody can see it: only then does anything tick. */
     private val counting: Flow<Boolean> by lazy {
@@ -97,23 +104,32 @@ class Widgets @Inject constructor(
         awaitClose { context.unregisterReceiver(receiver) }
     }.conflate()
 
-    /** From the state as it is now: a widget was just placed, or what is shown is out of date. */
+    /** All of them, from the state as it is now. */
     suspend fun drawAll() {
-        paired = pcs.pc.first() != null
         drawPlayer()
+        drawUpNext()
     }
 
     /** At once, for a service that is going away. */
     fun drawStopped() {
         val p = player()
         putPlayer(p.copy(now = p.now.copy(playing = false), counting = false))
+        val u = UpNextShown.of(router.state.value)
+        putUpNext(u.copy(now = u.now.copy(playing = false)))
     }
 
     // ---- Player ----
 
     private fun player() = PlayerShown.of(router.state.value, router.isPhone, paired)
 
-    suspend fun drawPlayer() {
+    /** A player widget was placed, or its drawing is out of date. */
+    suspend fun placedPlayer() {
+        paired = pcs.pc.first() != null
+        placings.value++
+        drawPlayer()
+    }
+
+    private suspend fun drawPlayer() {
         val p = player()
         if (!putPlayer(p)) return
         if (loadMissing(listOfNotNull(p.now.artwork), COVER_PX)) putPlayer(player())
@@ -170,6 +186,36 @@ class Widgets @Inject constructor(
         setProgressBar(R.id.widget_progress, 1000, progressOf1000(drawnSec, p.lengthSec), false)
         setChronometer(R.id.widget_position, drawnAtMs - (drawnSec * 1000).toLong(), null, p.counting)
         setTextViewText(R.id.widget_length, DateUtils.formatElapsedTime(p.lengthSec.toLong()))
+    }
+
+    // ---- Up next ----
+
+    suspend fun drawUpNext() {
+        val u = UpNextShown.of(router.state.value)
+        if (!putUpNext(u)) return
+        val now = loadMissing(listOfNotNull(u.now.artwork), COVER_PX)
+        if (loadMissing(u.songs.mapNotNull { it.artwork }, ROW_PX) || now) putUpNext(UpNextShown.of(router.state.value))
+    }
+
+    private fun putUpNext(u: UpNextShown): Boolean = put(UpNextWidget::class) {
+        RemoteViews(context.packageName, R.layout.widget_up_next).apply {
+            now(u.now)
+            val rows = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
+            u.songs.forEach { song ->
+                rows.addItem(
+                    song.index.toLong(),
+                    RemoteViews(context.packageName, R.layout.widget_up_next_row).apply {
+                        cover(R.id.widget_row_cover, song.artwork, ROW_PX)
+                        setTextViewText(R.id.widget_row_title, song.title)
+                        setTextViewText(R.id.widget_row_artist, song.artist)
+                        setOnClickFillInIntent(R.id.widget_row, Intent().putExtra(WidgetPress.VIDEO_ID, song.videoId).putExtra(WidgetPress.INDEX, song.index))
+                    },
+                )
+            }
+            setRemoteAdapter(R.id.widget_list, rows.build())
+            setEmptyView(R.id.widget_list, R.id.widget_empty)
+            setPendingIntentTemplate(R.id.widget_list, WidgetPress.template(context, WidgetPress.JUMP))
+        }
     }
 
     // ---- What they share ----
@@ -235,6 +281,7 @@ class Widgets @Inject constructor(
     private companion object {
         const val COVERS_BYTES = 8 * 1024 * 1024
         const val COVER_PX = 480
+        const val ROW_PX = 120
         const val BAR_EVERY_MS = 5_000L
     }
 }

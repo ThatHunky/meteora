@@ -116,6 +116,18 @@
                 android:resource="@xml/widget_player" />
         </receiver>
 
+        <receiver
+            android:name=".widget.UpNextWidget"
+            android:exported="false"
+            android:label="@string/widget_up_next">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_up_next" />
+        </receiver>
+
         <!-- Presses on the widgets. -->
         <receiver
             android:name=".widget.WidgetPress"

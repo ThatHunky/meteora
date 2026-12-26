@@ -591,6 +591,9 @@
     <string name="widget_sample_artist">Виконавець</string>
     <string name="widget_to_phone">Грає на ПК. Перенести на цей телефон</string>
     <string name="widget_to_pc">Грає на цьому телефоні. Перенести на ПК</string>
+    <string name="widget_up_next">Далі в черзі</string>
+    <string name="widget_up_next_description">Що грає і що буде далі; торкніться пісні, щоб перейти до неї</string>
+    <string name="widget_up_next_empty">Далі нічого немає</string>
     <string name="widget_nothing">Нічого не грає</string>
     <string name="widget_description">Що грає на телефоні чи ПК, з кнопками керування</string>
 

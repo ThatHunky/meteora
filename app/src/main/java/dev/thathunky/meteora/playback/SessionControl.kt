@@ -32,7 +32,7 @@ object SessionControl {
         router: PlaybackRouter,
         needsPc: Boolean = !router.isPhone,
         until: () -> Boolean = { true },
-        block: () -> Unit,
+        block: suspend () -> Unit,
     ): Boolean = withContext(Dispatchers.Main) {
         val app = context.applicationContext
         val controller = withTimeoutOrNull(3_000) {

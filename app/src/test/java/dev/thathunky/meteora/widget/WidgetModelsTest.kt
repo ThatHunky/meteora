@@ -66,4 +66,13 @@ class WidgetModelsTest {
         assertTrue(seeked(10.0, 0, 60.0, 4_000, 1f))
         assertTrue(seeked(60.0, 0, 5.0, 1_000, 1f))
     }
+
+    @Test fun `what follows keeps its place in the queue`() {
+        assertEquals(listOf(2 to "v2", 3 to "v3"), UpNextShown.of(playing(songs = 4, at = 1)).songs.map { it.index to it.videoId })
+        assertTrue(UpNextShown.of(playing(songs = 4, at = 3)).songs.isEmpty())
+        assertEquals(UpNextShown.MAX, UpNextShown.of(playing(songs = 60, at = 5)).songs.size)
+        assertTrue(UpNextShown.of(null).songs.isEmpty())
+        // Between two songs the PC has a queue with nothing selected.
+        assertTrue(UpNextShown.of(playing(songs = 4).copy(selectedIndex = -1)).songs.isEmpty())
+    }
 }

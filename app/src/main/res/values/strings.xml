@@ -582,6 +582,9 @@
     <string name="widget_sample_artist">Artist</string>
     <string name="widget_to_phone">Plays on the PC. Move to this phone</string>
     <string name="widget_to_pc">Plays on this phone. Move to the PC</string>
+    <string name="widget_up_next">Up next</string>
+    <string name="widget_up_next_description">What plays and the songs that follow; a tap jumps to one</string>
+    <string name="widget_up_next_empty">Nothing follows</string>
     <string name="widget_nothing">Nothing playing</string>
     <string name="widget_description">What plays, on the phone or the PC, with its controls</string>
 

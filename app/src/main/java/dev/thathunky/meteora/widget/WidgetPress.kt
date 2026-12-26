@@ -16,6 +16,7 @@ import dev.thathunky.meteora.data.PlaybackTarget
 import dev.thathunky.meteora.di.AppScope
 import dev.thathunky.meteora.playback.SessionControl
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -47,6 +48,7 @@ class WidgetPress : BroadcastReceiver() {
         if (intent.action == OTHER_TARGET) return move(context, router)
         // The app was ended since the widget was drawn, and its queue went with it. Say so; play then opens the app.
         if (router.isPhone && router.local.state.value == null) return widgets.drawAll()
+        if (intent.action == JUMP) return jump(context, intent, router)
         val command = when (intent.action) {
             TOGGLE -> if (router.state.value?.isPlaying == true) Command.Pause else Command.Play
             NEXT -> Command.Next
@@ -56,6 +58,15 @@ class WidgetPress : BroadcastReceiver() {
             else -> return
         }
         SessionControl.send(context, router, command)
+    }
+
+    private suspend fun jump(context: Context, intent: Intent, router: PlaybackRouter) {
+        val videoId = intent.getStringExtra(VIDEO_ID) ?: return
+        SessionControl.run(context, router) {
+            // Connected comes a moment before the PC's queue does.
+            withTimeoutOrNull(2_000) { router.state.first { it != null } }
+            router.queueCommandFor(videoId, intent.getIntExtra(INDEX, 0)) { Command.PlayQueueIndex(it) }
+        }
     }
 
     /** What plays goes along. The service stays until the other side has it. */
@@ -76,8 +87,15 @@ class WidgetPress : BroadcastReceiver() {
         const val LIKE = P + "LIKE"
         const val SHUFFLE = P + "SHUFFLE"
         const val OTHER_TARGET = P + "OTHER_TARGET"
+        const val JUMP = P + "JUMP"
+        const val VIDEO_ID = "videoId"
+        const val INDEX = "index"
 
         fun intent(context: Context, action: String): PendingIntent =
             PendingIntent.getBroadcast(context, 0, Intent(context, WidgetPress::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        /** For the rows of a list, which add what they are: that takes a mutable one. It names its receiver, so it goes nowhere else. */
+        fun template(context: Context, action: String): PendingIntent =
+            PendingIntent.getBroadcast(context, 0, Intent(context, WidgetPress::class.java).setAction(action), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 }

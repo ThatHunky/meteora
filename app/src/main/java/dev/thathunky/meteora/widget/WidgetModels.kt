@@ -37,6 +37,22 @@ data class PlayerShown(
     }
 }
 
+/** One song of the queue, with its place in the whole of it. */
+data class NextSong(val index: Int, val videoId: String, val title: String, val artist: String, val artwork: String?)
+
+data class UpNextShown(val now: NowShown, val songs: List<NextSong>) {
+    companion object {
+        const val MAX = 20
+
+        fun of(s: PlaybackState?) = UpNextShown(
+            NowShown.of(s),
+            // With nothing selected there is no "next": YouTube is between two songs.
+            if (s == null || s.selectedIndex < 0) emptyList()
+            else s.queue.withIndex().drop(s.selectedIndex + 1).take(MAX).map { (i, q) -> NextSong(i, q.videoId, q.title, q.artist, q.artworkUrl) },
+        )
+    }
+}
+
 /** How far a progress bar of 1000 steps is. */
 fun progressOf1000(positionSec: Double, lengthSec: Int): Int =
     if (lengthSec <= 0) 0 else (positionSec / lengthSec * 1000).toInt().coerceIn(0, 1000)
