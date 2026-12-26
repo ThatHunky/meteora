@@ -39,6 +39,7 @@ fun MobileDataSettings(vm: ListeningSettingsViewModel = hiltViewModel()) {
 fun ListeningSettings(vm: ListeningSettingsViewModel = hiltViewModel()) {
     val step by vm.store.seekStep.collectAsStateWithLifecycle()
     StoreSwitch(R.string.even_volume, R.string.even_volume_note, vm.store.evenVolume)
+    StoreSwitch(R.string.skip_silence, R.string.skip_silence_note, vm.store.skipSilence)
     StoreSwitch(R.string.report_plays, R.string.report_plays_note, vm.store.reportPlays)
     Text(stringResource(R.string.seek_step), style = MaterialTheme.typography.labelLarge)
     SegmentedChoice(

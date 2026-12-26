@@ -183,6 +183,10 @@ class StreamResolver @Inject constructor(
             // No network: yt-dlp would only fail the same way, 15 s later.
             throw e
         } catch (e: Exception) {
+            // The owner's own uploads are private: only a signed-in call can play them.
+            if (quality != StreamQuality.High && webMusic.usable && signedIn()) runCatching { webMusic.resolve(videoId, quality) }
+                .onSuccess { return it }
+                .onFailure { if (it is CancellationException) throw it }
             Log.w(TAG, "InnerTube failed for $videoId, falling back to yt-dlp: ${e.message}")
             try {
                 ytDlp.resolve(videoId, quality)

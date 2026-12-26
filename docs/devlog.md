@@ -792,3 +792,11 @@ Slice E, plan in `home-search-plan.md`.
 - **New:** Home goes on as it is scrolled and has YouTube's mood chips; the Search tab opens on recent searches and Explore (new releases, charts, moods and genres); search filters for videos, community and featured playlists and profiles, results that go on, voice search.
 - **Checked:** 398 unit tests (3 new). On the OP7T, signed in: Home down to its end, Explore, Moods & genres and one mood, a search, its Videos filter far past the first page, recent searches.
 - **Not checked:** a Home chip, voice search, Charts and New releases pages, signed out on the phone, Ukrainian. The country of the charts cannot be chosen.
+
+### Podcasts, uploads and accounts (2026-12-26)
+
+Slice F, plan in `podcasts-uploads-plan.md`.
+
+- **New:** podcast shows and episodes as such (page, search filters, Library, details, go to podcast); episodes go on where they were left on this phone and can have their pauses skipped; the account's own uploads in Library, a button to upload a file; choosing which of the account's channels to act as.
+- **Checked:** 403 unit tests (5 new), a debug build.
+- **Not checked:** anything on a phone yet: the test phone was busy with other work. Uploading is written from how the web player does it and has never been run, because it changes the account. Whether uploads play signed in, and acting as another channel, are not known to work.

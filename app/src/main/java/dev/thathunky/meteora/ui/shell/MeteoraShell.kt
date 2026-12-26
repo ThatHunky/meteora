@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.thathunky.meteora.share.share
@@ -162,7 +167,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         when (item) {
             is MusicItem.Song -> actions.play(item)
             is MusicItem.Album -> push(AlbumRoute(item.browseId))
-            is MusicItem.Playlist -> push(PlaylistRoute(item.playlistId))
+            is MusicItem.Playlist -> push(PlaylistRoute(item.pageId))
             is MusicItem.Artist -> push(ArtistRoute(item.browseId))
         }
     }
@@ -174,6 +179,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         }
     }
     val openTile: (PageTile) -> Unit = { t -> push(PageRoute(t.link.browseId, t.link.params, t.title)) }
+    var detailsOf by remember { mutableStateOf<MusicItem.Song?>(null) }
     var creditsFor by remember { mutableStateOf<Pair<String, String>?>(null) }
     LaunchedEffect(Unit) {
         vm.stoppedForData.collect { if (it) Toast.makeText(context.applicationContext, context.getString(R.string.data_stopped), Toast.LENGTH_LONG).show() }
@@ -329,6 +335,14 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     dev.thathunky.meteora.ui.downloads.DownloadsPremiumHost()
     dev.thathunky.meteora.ui.downloads.OpenDownloadsEffect { push(DownloadsRoute) }
     PlaylistPrompts(playlists)
+    detailsOf?.let { e ->
+        AlertDialog(
+            onDismissRequest = { detailsOf = null },
+            title = { Text(e.title) },
+            text = { SelectionContainer { Text(e.episode?.description.orEmpty(), Modifier.verticalScroll(rememberScrollState())) } },
+            confirmButton = { TextButton({ detailsOf = null }) { Text(stringResource(R.string.action_close)) } },
+        )
+    }
     creditsFor?.let { (id, title) -> dev.thathunky.meteora.ui.player.CreditsDialog(id, title, onDismiss = { creditsFor = null }) }
     sheetFor?.let { item ->
         ItemActionsSheet(
@@ -360,6 +374,8 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     ItemAction.DeletePlaylist -> (item as? MusicItem.Playlist)?.let { playlists.askDelete(it.playlistId, it.title) }
                     ItemAction.HideArtist -> hideArtist(dev.thathunky.meteora.ui.filter.hideableArtists(item), item.feedback?.dontRecommendArtist)
                     ItemAction.NotInterested -> notInterested(item)
+                    ItemAction.GoToShow -> (item as? MusicItem.Song)?.episode?.show?.browseId?.let { push(PlaylistRoute(it)) }
+                    ItemAction.EpisodeDetails -> detailsOf = item as? MusicItem.Song
                     ItemAction.Credits -> (item as? MusicItem.Song)?.let { creditsFor = it.videoId to it.title }
                     ItemAction.RemoveFromHistory -> actions.removeFromHistory(item)
                 }

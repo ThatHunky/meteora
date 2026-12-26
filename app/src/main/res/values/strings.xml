@@ -546,4 +546,24 @@
     <string name="search_clear">Clear search</string>
     <string name="search_voice">Voice search</string>
     <string name="search_voice_none">This phone has no speech recognition</string>
+
+    <!-- Podcasts, uploads, accounts (docs/podcasts-uploads-plan.md) -->
+    <string name="library_podcasts">Podcasts</string>
+    <string name="library_uploads">Uploads</string>
+    <string name="filter_episodes">Episodes</string>
+    <string name="type_episode">Episode</string>
+    <string name="action_go_to_show">Go to podcast</string>
+    <string name="action_episode_details">Episode details</string>
+    <string name="skip_silence">Trim silence in podcasts</string>
+    <string name="skip_silence_note">Skips the pauses in episodes, on the phone.</string>
+    <string name="accounts_title">Listen as</string>
+    <string name="accounts_note">For another Google account, sign out and sign in again.</string>
+    <string name="accounts_failed">Could not load your channels</string>
+    <string name="upload_file">Upload a music file</string>
+    <string name="upload_note">Only you can hear your uploads. MP3, M4A, WMA, FLAC or OGG, up to 300 MB.</string>
+    <string name="upload_sending">Uploading %1$s…</string>
+    <string name="upload_done">Uploaded %1$s. YouTube needs some minutes to show it.</string>
+    <string name="upload_format">YouTube Music takes MP3, M4A, WMA, FLAC and OGG only</string>
+    <string name="upload_big">The file is empty or over 300 MB</string>
+    <string name="upload_refused">YouTube did not take the file</string>
 </resources>

@@ -52,6 +52,7 @@ object YtmParser {
         val items = entries.mapNotNull { c ->
             c["musicTwoRowItemRenderer"]?.let { twoRowItem(it as JsonObject) }
                 ?: c["musicResponsiveListItemRenderer"]?.let { responsiveItem(it as JsonObject) }
+                ?: c["musicMultiRowListItemRenderer"]?.let { episodeRow(it as JsonObject) }
         }
         val more = header["musicCarouselShelfBasicHeaderRenderer"]["moreContentButton"]
             ?.findAll("browseEndpoint")?.firstOrNull()
@@ -105,6 +106,8 @@ object YtmParser {
         // A playlist's tracks are in its own shelf; other song rows on the page are suggestions.
         val shelf = root.findAll("musicPlaylistShelfRenderer").firstOrNull()
         val rows = (shelf ?: root).songRows()
+        // A podcast's episodes are in a plain shelf, and it is that shelf's next page that is wanted.
+        val episodes = if (shelf == null) root.findAll("musicShelfRenderer").firstOrNull { it.findAll("musicMultiRowListItemRenderer").isNotEmpty() } else null
         // An album's rows leave the artist out when it is the album's own.
         val albumArtists = if (shelf == null) artistRefs(header["straplineTextOne"]["runs"].array()) else emptyList()
         val tracks = if (albumArtists.isEmpty()) rows else rows.map { if (it.artists.isEmpty()) it.copy(artists = albumArtists) else it }
@@ -119,7 +122,7 @@ object YtmParser {
             thumbnail = header?.let(::bestThumbnail),
             playlistId = playlistId,
             tracks = tracks,
-            next = shelf?.let(::nextPage),
+            next = (shelf ?: episodes)?.let(::nextPage),
             saved = outer?.let(::saved),
             artists = albumArtists,
             description = (outer?.findAll("musicDescriptionShelfRenderer")?.firstOrNull()["description"] ?: header["description"]).runsText().ifBlank { null },
@@ -164,8 +167,8 @@ object YtmParser {
 
     /** Every item of a page that is one list or grid ("More", the library), with its next page. */
     fun items(root: JsonElement): Pair<List<MusicItem>, PageToken?> {
-        val items = root.findAllOf(listOf("musicTwoRowItemRenderer", "musicResponsiveListItemRenderer"))
-            .mapNotNull { (kind, r) -> if (kind == "musicTwoRowItemRenderer") twoRowItem(r) else responsiveItem(r) }
+        val items = root.findAllOf(listOf("musicTwoRowItemRenderer") + ROW_KEYS)
+            .mapNotNull { (kind, r) -> if (kind == "musicTwoRowItemRenderer") twoRowItem(r) else row(kind, r) }
         return items to root.findAllOf(ITEM_LIST_KEYS).firstNotNullOfOrNull { (_, list) -> nextPage(list) }
     }
 
@@ -190,7 +193,44 @@ object YtmParser {
             ?: list["continuations"].array().firstNotNullOfOrNull { it["nextContinuationData"].str("continuation") }?.let { PageToken(it, legacy = true) }
 
     private fun JsonElement.songRows(): List<MusicItem.Song> =
-        findAll("musicResponsiveListItemRenderer").mapNotNull(::responsiveItem).filterIsInstance<MusicItem.Song>()
+        findAllOf(ROW_KEYS).mapNotNull { (kind, r) -> row(kind, r) }.filterIsInstance<MusicItem.Song>()
+
+    private fun row(kind: String, r: JsonObject): MusicItem? = if (kind == "musicMultiRowListItemRenderer") episodeRow(r) else responsiveItem(r)
+
+    /** An episode as podcast pages list it: title, date, length and a description. */
+    fun episodeRow(r: JsonObject): MusicItem.Song? {
+        val title = r["title"].runsText().ifBlank { return null }
+        val videoId = r["onTap"]["watchEndpoint"].str("videoId")
+            ?: r["title"]["runs"].array().firstNotNullOfOrNull { it["navigationEndpoint"]["browseEndpoint"].str("browseId") }?.takeIf { it.startsWith("MPED") }?.removePrefix("MPED")
+            ?: return null
+        val progress = r["playbackProgress"]["musicPlaybackProgressRenderer"]
+        return MusicItem.Song(
+            videoId, title, emptyList(), null, null, bestThumbnail(r), isVideo = true,
+            episode = Episode(
+                show = r["secondTitle"]["runs"].array().firstOrNull { it.pageType() == PT_PODCAST }?.let(::showRef),
+                date = r["subtitle"].runsText().split("•").map { it.trim() }.lastOrNull { it.isNotEmpty() },
+                length = progress["durationText"].runsText().trim(' ', '•').ifBlank { null },
+                description = r["description"].runsText().ifBlank { null },
+                heard = progress.str("playbackProgressPercentage")?.toDoubleOrNull()?.toInt()?.coerceIn(0, 100) ?: 0,
+            ),
+        ).withFeedback(itemFeedback(r)) as MusicItem.Song
+    }
+
+    private fun showRef(run: JsonElement) = ArtistRef(run.str("text").orEmpty(), run["navigationEndpoint"]["browseEndpoint"].str("browseId"))
+
+    /** The accounts and channels of `account/accounts_list`. */
+    fun accounts(root: JsonElement): List<YtmAccount> = root.findAllOf(listOf("accountItem", "accountItemRenderer")).mapNotNull { (_, a) ->
+        val name = a["accountName"].runsText().ifBlank { return@mapNotNull null }
+        // Not something to act as: "Add account" and accounts that are signed out.
+        if (a.str("isDisabled") == "true") return@mapNotNull null
+        YtmAccount(
+            name = name,
+            handle = (a["channelHandle"].runsText().ifBlank { a["accountByline"].runsText() }).ifBlank { null },
+            photo = a["accountPhoto"]["thumbnails"].array().lastOrNull().str("url"),
+            pageId = a["serviceEndpoint"]?.findAll("pageIdToken")?.firstOrNull()?.str("pageId"),
+            selected = a.str("isSelected") == "true",
+        )
+    }.distinctBy { it.pageId }
 
     fun artist(root: JsonElement): ArtistPage {
         val header = root.findAllOf(HEADER_KEYS).firstOrNull()?.second
@@ -232,6 +272,7 @@ object YtmParser {
                 thumbnail = bestThumbnail(r),
                 isVideo = r.findAll("watchEndpointMusicConfig").firstOrNull()?.str("musicVideoType")
                     ?.let { it != "MUSIC_VIDEO_TYPE_ATV" } ?: false,
+                episode = if (r.findAll("watchEndpointMusicConfig").firstOrNull()?.str("musicVideoType") == VT_EPISODE) Episode() else null,
             )
         }.distinctBy { it.videoId }
         // By id, in the list without duplicates: an index into the raw items would be off by the duplicates before it.
@@ -323,6 +364,11 @@ object YtmParser {
             val duration = r["fixedColumns"].array().firstOrNull()
                 ?.get("musicResponsiveListItemFixedColumnRenderer")["text"].runsText().ifBlank { null }
                 ?: subtitleRuns.map { it.str("text").orEmpty().trim() }.lastOrNull { DURATION.matches(it) }
+            if (videoType == VT_EPISODE) {
+                val show = subtitleRuns.firstOrNull { it.pageType() == PT_PODCAST }?.let(::showRef)
+                val date = subtitleRuns.map { it.str("text").orEmpty().trim() }.firstOrNull { it.isNotEmpty() && it != "•" && it !in TYPE_LABELS && it != show?.name }
+                return MusicItem.Song(videoId, title, listOfNotNull(show?.copy(browseId = null)), null, duration, thumb, isVideo = true, episode = Episode(show, date))
+            }
             return MusicItem.Song(
                 videoId = videoId,
                 title = title,
@@ -358,6 +404,7 @@ object YtmParser {
             return MusicItem.Song(
                 videoId, title, artistRefs(r["subtitle"]["runs"].array()), null, null, thumb,
                 isVideo = videoType != null && videoType != "MUSIC_VIDEO_TYPE_ATV",
+                episode = if (videoType == VT_EPISODE) Episode() else null,
             )
         }
         nav["watchPlaylistEndpoint"].str("playlistId")?.let { pid ->
@@ -413,7 +460,7 @@ object YtmParser {
             PT_ALBUM, PT_AUDIOBOOK -> MusicItem.Album(id, title, subtitle, thumb, ctx.findAll("watchPlaylistEndpoint").firstOrNull()?.str("playlistId"), linkedArtists(ctx), saved = ctx["menu"].asObject()?.let(::saved))
             // "MPLA" + channel is the artist cut down to what is in the library; the plain id is the whole page.
             PT_ARTIST, PT_LIBRARY_ARTIST, PT_USER_CHANNEL -> MusicItem.Artist(id.removePrefix("MPLA"), title, subtitle, thumb)
-            PT_PLAYLIST, PT_PODCAST -> MusicItem.Playlist(id, title, subtitle, thumb, id.removePrefix("VL"), saved = ctx["menu"].asObject()?.let(::saved))
+            PT_PLAYLIST, PT_PODCAST -> MusicItem.Playlist(id, title, subtitle, thumb, id.removePrefix("VL").removePrefix(MusicItem.PODCAST), saved = ctx["menu"].asObject()?.let(::saved))
             else -> if (id.startsWith("VL")) MusicItem.Playlist(id, title, subtitle, thumb, id.removePrefix("VL"), saved = ctx["menu"].asObject()?.let(::saved)) else null
         }
     }
@@ -502,7 +549,9 @@ object YtmParser {
 
     private val SHELF_KEYS = listOf("musicCarouselShelfRenderer", "musicShelfRenderer", "musicPlaylistShelfRenderer")
     private val ITEM_LIST_KEYS = listOf("gridRenderer", "gridContinuation", "musicShelfRenderer", "musicShelfContinuation", "appendContinuationItemsAction")
-    private val TRACK_PAGE_KEYS = listOf("appendContinuationItemsAction", "musicPlaylistShelfContinuation")
+    private val TRACK_PAGE_KEYS = listOf("appendContinuationItemsAction", "musicPlaylistShelfContinuation", "musicShelfContinuation")
+    private val ROW_KEYS = listOf("musicResponsiveListItemRenderer", "musicMultiRowListItemRenderer")
+    private const val VT_EPISODE = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
     private val HEADER_KEYS = listOf(
         "musicResponsiveHeaderRenderer", "musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer",
         "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer", "musicHeaderRenderer",

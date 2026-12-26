@@ -37,6 +37,9 @@ class ListeningStore @Inject constructor(@ApplicationContext private val context
     /** Phone plays go into the account's YouTube history. It writes to the account, so it starts off. */
     val reportPlays = Switch("report_plays", false)
 
+    /** Pauses in podcast episodes are skipped. */
+    val skipSilence = Switch("skip_silence", false)
+
     private val _seekStep = MutableStateFlow(prefs.getInt(KEY_STEP, 10).takeIf { it in SEEK_STEPS } ?: 10)
     /** Seconds a jump back or forward moves. */
     val seekStep: StateFlow<Int> = _seekStep.asStateFlow()

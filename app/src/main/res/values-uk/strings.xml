@@ -555,4 +555,24 @@
     <string name="search_clear">Очистити пошук</string>
     <string name="search_voice">Голосовий пошук</string>
     <string name="search_voice_none">На цьому телефоні немає розпізнавання мовлення</string>
+
+    <!-- Podcasts, uploads, accounts (docs/podcasts-uploads-plan.md) -->
+    <string name="library_podcasts">Подкасти</string>
+    <string name="library_uploads">Завантаження на YouTube</string>
+    <string name="filter_episodes">Випуски</string>
+    <string name="type_episode">Випуск</string>
+    <string name="action_go_to_show">До подкасту</string>
+    <string name="action_episode_details">Про випуск</string>
+    <string name="skip_silence">Пропускати тишу в подкастах</string>
+    <string name="skip_silence_note">Пропускає паузи у випусках, на телефоні.</string>
+    <string name="accounts_title">Слухати як</string>
+    <string name="accounts_note">Щоб вибрати інший обліковий запис Google, вийди й увійди знову.</string>
+    <string name="accounts_failed">Не вдалося завантажити твої канали</string>
+    <string name="upload_file">Завантажити свій файл</string>
+    <string name="upload_note">Свої завантаження чуєш лише ти. MP3, M4A, WMA, FLAC або OGG, до 300 МБ.</string>
+    <string name="upload_sending">Завантажується %1$s…</string>
+    <string name="upload_done">%1$s завантажено. YouTube покаже за кілька хвилин.</string>
+    <string name="upload_format">YouTube Music приймає лише MP3, M4A, WMA, FLAC та OGG</string>
+    <string name="upload_big">Файл порожній або більший за 300 МБ</string>
+    <string name="upload_refused">YouTube не прийняв файл</string>
 </resources>

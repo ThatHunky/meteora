@@ -69,7 +69,18 @@ class YtmClient(
 
     /** [params]: from a shelf's [MoreLink]. */
     suspend fun playlist(playlistId: String, params: String? = null): CollectionPage =
-        YtmParser.collection(browse(if (playlistId.startsWith("VL")) playlistId else "VL$playlistId", params))
+        YtmParser.collection(browse(if (playlistId.startsWith("VL") || playlistId.startsWith(MusicItem.PODCAST)) playlistId else "VL$playlistId", params))
+            // A podcast's page names its playlist nowhere but in its own id.
+            .let { if (playlistId.startsWith(MusicItem.PODCAST)) it.copy(playlistId = playlistId.removePrefix(MusicItem.PODCAST)) else it }
+
+    /** The accounts and channels this sign-in can act as; empty signed out. */
+    suspend fun accounts(): List<YtmAccount> {
+        if (auth.headers() == null) return emptyList()
+        return YtmParser.accounts(post("account/accounts_list", buildJsonObject {
+            put("requestType", "ACCOUNTS_LIST_REQUEST_TYPE_CHANNEL_SWITCHER")
+            put("callCircumstance", "SWITCHING_USERS_FULL")
+        }))
+    }
 
     /** Every item of a grid or list page: a shelf's "More", or one of the [LibrarySection]s. */
     suspend fun items(browseId: String, params: String? = null): List<MusicItem> {
@@ -90,6 +101,8 @@ class YtmClient(
         Albums("FEmusic_liked_albums"),
         Artists("FEmusic_library_corpus_track_artists"),
         Subscriptions("FEmusic_library_corpus_artists"),
+        Podcasts("FEmusic_library_non_music_audio_list"),
+        Uploads("FEmusic_library_privately_owned_tracks"),
     }
 
     /** Save an album or playlist to the library, or take it out. Throws when YouTube refuses. */
@@ -445,6 +458,8 @@ class YtmClient(
         Artists("EgWKAQIgAWoMEAMQBBAJEA4QChAF", "EgWKAQIg"),
         Playlists("EgeKAQQoAEABagoQAxAEEAoQCRAF", "EgeKAQQoAE"),
         FeaturedPlaylists("EgeKAQQoADgBagwQAxAEEAkQDhAKEAU%3D", "EgeKAQQoAD"),
+        Podcasts("EgWKAQJQAWoMEAMQBBAJEA4QChAF", "EgWKAQJQ"),
+        Episodes("EgWKAQJIAWoMEAMQBBAJEA4QChAF", "EgWKAQJI"),
         Profiles("EgWKAQJYAWoMEAMQBBAJEA4QChAF", "EgWKAQJY"),
         ;
 

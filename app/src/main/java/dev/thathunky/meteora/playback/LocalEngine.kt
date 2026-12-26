@@ -92,6 +92,8 @@ data class LocalSong(
     val isVideo: Boolean = false,
     val videoCounterpartId: String? = null,
     val segments: List<VideoSegment> = emptyList(),
+    /** A podcast episode: goes on where it was left. */
+    val isEpisode: Boolean = false,
 ) {
     /** Where its picture comes from in video mode; null when it has none to show. */
     val videoPlan: VideoPlan? get() = VideoChoice.plan(videoId, isVideo, videoCounterpartId, segments, (durationSec * 1000).toLong())
@@ -109,6 +111,7 @@ fun MusicItem.Song.toLocal() = LocalSong(
     isVideo = isVideo,
     videoCounterpartId = videoCounterpartId,
     segments = segments,
+    isEpisode = episode != null,
 )
 
 fun QueueEntry.toLocal() = LocalSong(videoId, title, artist, durationSec = parseDuration(duration), artworkUrl = artworkUrl?.withArtSize(1080))
@@ -143,6 +146,7 @@ class LocalEngine @Inject constructor(
     private val filter: dev.thathunky.meteora.filter.ContentFilter,
     private val listening: ListeningStore,
     private val reporter: PlayReporter,
+    private val resume: ResumeStore,
 ) {
     private val _state = MutableStateFlow<PlaybackState?>(null)
     val state: StateFlow<PlaybackState?> = _state.asStateFlow()
@@ -260,6 +264,13 @@ class LocalEngine @Inject constructor(
 
     // ---- volume, speed, sound effects ----
 
+    /** Only in episodes: the pauses in music belong to it. */
+    private fun applySilence() {
+        _player?.let { it.skipSilenceEnabled = listening.skipSilence.on.value && it.currentMediaItem?.isEpisode() == true }
+    }
+
+    private fun MediaItem.isEpisode() = mediaMetadata.extras?.getBoolean(X_IS_EPISODE) == true
+
     /** The volume the user set, 0 to 1; what the player gets is this times the track's gain. Main thread. */
     private var userVolume = 1f
     /** Video id → YouTube's loudness for it, as its stream was looked up. Written on the loader thread. */
@@ -271,6 +282,7 @@ class LocalEngine @Inject constructor(
 
     init {
         scope.launch(Dispatchers.Main) { listening.evenVolume.on.collect { applyVolume() } }
+        scope.launch(Dispatchers.Main) { listening.skipSilence.on.collect { applySilence() } }
     }
 
     /** Main thread. */
@@ -514,11 +526,17 @@ class LocalEngine @Inject constructor(
             // A playlist change keeps the track that is playing: not another play of it.
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED || mediaItem?.mediaId != lastReported) reporter.started()
             lastReported = mediaItem?.mediaId
+            // Reached by itself or with next; one that is tapped starts in the right place at once ([apply]).
+            if (mediaItem?.isEpisode() == true && (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)) {
+                val at = resume.position(mediaItem.mediaId)
+                if (at > 0) scope.launch(Dispatchers.Main) { _player?.takeIf { it.currentMediaItem?.mediaId == mediaItem.mediaId && it.currentPosition < 5_000 }?.seekTo(at) }
+            }
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                 applyVolume()
+                applySilence()
                 retried.clear()
                 // Tracks ahead may already be part-buffered in their pinned tier (two or more are
                 // fetched ahead), so only the ones behind the current track lose their pin.
@@ -548,6 +566,9 @@ class LocalEngine @Inject constructor(
                 else -> dev.thathunky.meteora.downloads.ListenRules.Jump.Other
             }
             val item = old.mediaItem ?: return
+            if (item.isEpisode() && item.mediaId != new.mediaItem?.mediaId) {
+                resume.left(item.mediaId, if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) 0 else old.positionMs, item.mediaMetadata.durationMs ?: 0)
+            }
             val skippedForError = item.mediaId == skippedBroken.also { skippedBroken = null }
             // Counted already when the queue ended; leaving it now (play again, a new queue) is not another play.
             if (item.mediaId == endedCounted.also { endedCounted = null }) return
@@ -561,11 +582,12 @@ class LocalEngine @Inject constructor(
                 tappedAt = 0
             }
             ticker?.cancel()
+            if (!isPlaying) _player?.let(::rememberPlace)
             // Republish now and then so the position stays honest (the UI interpolates in between).
             if (isPlaying) ticker = scope.launch(Dispatchers.Main) {
                 while (isActive) {
                     delay(5_000)
-                    _player?.let { p -> p.currentMediaItem?.let { reporter.progress(it.mediaId, p.currentPosition, p.duration.takeIf { d -> d != C.TIME_UNSET } ?: 0) } }
+                    _player?.let { p -> p.currentMediaItem?.let { reporter.progress(it.mediaId, p.currentPosition, p.duration.takeIf { d -> d != C.TIME_UNSET } ?: 0) }; rememberPlace(p) }
                     publish()
                 }
             }
@@ -841,7 +863,8 @@ class LocalEngine @Inject constructor(
         shuffledByYouTube = loaded.byYouTube
         editedByHand = false
         val start = loaded.start.coerceIn(0, loaded.songs.lastIndex)
-        p.setMediaItems(loaded.songs.map(::mediaItem), start, positionMs)
+        val from = if (positionMs == 0L && loaded.songs[start].isEpisode) resume.position(loaded.songs[start].videoId) else positionMs
+        p.setMediaItems(loaded.songs.map(::mediaItem), start, from)
         p.shuffleModeEnabled = false
         p.prepare()
         p.playWhenReady = playWhenReady
@@ -1122,6 +1145,11 @@ class LocalEngine @Inject constructor(
     }
 
     /** Whether [s] plays with its picture now. */
+    private fun rememberPlace(p: ExoPlayer) {
+        val item = p.currentMediaItem?.takeIf { it.isEpisode() } ?: return
+        resume.left(item.mediaId, p.currentPosition, p.duration.takeIf { it != C.TIME_UNSET } ?: 0)
+    }
+
     private fun withPicture(s: LocalSong) = videoMode && s.videoId !in noVideo && s.videoPlan != null &&
         !(listening.noMobileVideo.on.value && listening.metered())
 
@@ -1141,6 +1169,7 @@ class LocalEngine @Inject constructor(
                     putString(X_ALBUM_ID, s.albumId)
                     putString(X_ARTIST_ID, s.artistId)
                     putBoolean(X_IS_VIDEO, s.isVideo)
+                    if (s.isEpisode) putBoolean(X_IS_EPISODE, true)
                     putString(X_COUNTERPART, s.videoCounterpartId)
                     if (s.segments.isNotEmpty()) putLongArray(X_SEGMENTS, s.segments.flatMap { listOf(it.audioStartMs, it.videoStartMs, it.durationMs) }.toLongArray())
                 })
@@ -1160,6 +1189,7 @@ class LocalEngine @Inject constructor(
             durationSec = (m.durationMs ?: 0L) / 1000.0,
             artworkUrl = m.artworkUri?.toString(),
             isVideo = m.extras?.getBoolean(X_IS_VIDEO) == true,
+            isEpisode = m.extras?.getBoolean(X_IS_EPISODE) == true,
             videoCounterpartId = m.extras?.getString(X_COUNTERPART),
             segments = m.extras?.getLongArray(X_SEGMENTS)?.toList()?.chunked(3)?.filter { it.size == 3 }
                 ?.map { VideoSegment(it[0], it[1], it[2]) }.orEmpty(),
@@ -1181,6 +1211,7 @@ class LocalEngine @Inject constructor(
         const val X_ALBUM_ID = "albumId"
         const val X_ARTIST_ID = "artistId"
         const val X_IS_VIDEO = "isVideo"
+        const val X_IS_EPISODE = "episode"
         const val X_COUNTERPART = "videoCounterpart"
         /** Flattened (audio start, video start, duration) triples. */
         const val X_SEGMENTS = "segments"

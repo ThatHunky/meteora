@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Share
@@ -64,7 +65,9 @@ import dev.thathunky.meteora.ytm.MusicItem
 import kotlinx.coroutines.launch
 
 fun MusicItem.subtitleText(): String = when (this) {
-    is MusicItem.Song -> listOfNotNull(artists.joinToString(", ") { it.name }.ifBlank { null }, album?.name, duration).joinToString(" · ")
+    is MusicItem.Song -> episode?.let { e ->
+        listOfNotNull(artists.joinToString(", ") { it.name }.ifBlank { e.show?.name }, e.date, e.length ?: duration, e.heard.takeIf { it > 0 }?.let { "$it %" }).joinToString(" · ")
+    } ?: listOfNotNull(artists.joinToString(", ") { it.name }.ifBlank { null }, album?.name, duration).joinToString(" · ")
     is MusicItem.Album -> subtitle
     is MusicItem.Artist -> subtitle
     is MusicItem.Playlist -> subtitle
@@ -77,7 +80,7 @@ fun MusicItem.subtitleText(): String = when (this) {
  */
 @Composable
 fun MusicItem.typedSubtitle(): String = when (this) {
-    is MusicItem.Song -> listOf(stringResource(if (isVideo) R.string.type_video else R.string.type_song), subtitleText())
+    is MusicItem.Song -> listOf(stringResource(if (episode != null) R.string.type_episode else if (isVideo) R.string.type_video else R.string.type_song), subtitleText())
         .filter { it.isNotBlank() }.joinToString(" • ")
     else -> subtitleText()
 }
@@ -174,6 +177,8 @@ private fun ItemAction.label(): Pair<Int, ImageVector> = when (this) {
     ItemAction.RemoveFromPlaylist -> R.string.action_remove_from_playlist to Icons.Outlined.PlaylistRemove
     ItemAction.EditPlaylist -> R.string.playlist_edit to Icons.Outlined.Edit
     ItemAction.DeletePlaylist -> R.string.playlist_delete to Icons.Outlined.Delete
+    ItemAction.EpisodeDetails -> R.string.action_episode_details to Icons.Outlined.Info
+    ItemAction.GoToShow -> R.string.action_go_to_show to Icons.Outlined.Podcasts
     ItemAction.Credits -> R.string.action_credits to Icons.Outlined.Info
     ItemAction.RemoveFromHistory -> R.string.action_remove_history to Icons.Outlined.Delete
     ItemAction.NotInterested -> R.string.filters_not_interested to dev.thathunky.meteora.ui.filter.NotInterestedIcon

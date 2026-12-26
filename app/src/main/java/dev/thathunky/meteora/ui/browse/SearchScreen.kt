@@ -291,6 +291,8 @@ private fun YtmClient.SearchFilter.label() = when (this) {
     YtmClient.SearchFilter.Videos -> R.string.filter_videos
     YtmClient.SearchFilter.Playlists -> R.string.filter_community_playlists
     YtmClient.SearchFilter.FeaturedPlaylists -> R.string.filter_featured_playlists
+    YtmClient.SearchFilter.Podcasts -> R.string.library_podcasts
+    YtmClient.SearchFilter.Episodes -> R.string.filter_episodes
     YtmClient.SearchFilter.Profiles -> R.string.filter_profiles
 }
 

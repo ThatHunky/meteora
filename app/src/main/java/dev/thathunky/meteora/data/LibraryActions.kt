@@ -54,6 +54,12 @@ class LibraryActions @Inject constructor(
         _failed.tryEmit(Failure.Refused)
     }
 
+    /** Another account or channel is acted as: what was changed for the last one says nothing about it. */
+    fun switched() {
+        _changed.value = emptyMap()
+        version++
+    }
+
     // One at a time, so on and off reach YouTube in the order they were tapped.
     private val inOrder = Mutex()
 

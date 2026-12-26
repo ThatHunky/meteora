@@ -79,6 +79,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -89,7 +90,7 @@ class HomeViewModel @Inject constructor(private val ytm: YtmClient, auth: YtmAut
 
     init {
         // Reload when the account changes (sign in / out). A chip of the other account's Home means nothing here.
-        viewModelScope.launch { auth.signedIn.distinctUntilChanged().collect { load(null, keep = false) } }
+        viewModelScope.launch { auth.session.distinctUntilChanged().collect { load(null, keep = false) } }
     }
 
     /** Keeps what shows while it reads, and if that fails. */
@@ -127,7 +128,10 @@ class LibraryViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            auth.signedIn.distinctUntilChanged().collect { yes -> if (yes) reload() }
+            auth.session.distinctUntilChanged().collect {
+                if (loadedAt != 0L) library.switched()
+                if (auth.signedIn.first()) reload()
+            }
         }
         // A playlist can be made or deleted while this page shows; nothing else would read it again.
         viewModelScope.launch { playlists.events.collect { if (signedIn.value && loadedAt != 0L) changed(it) } }
@@ -307,6 +311,8 @@ fun LibraryScreen(
             4 to R.string.filter_albums,
             5 to R.string.filter_artists,
             6 to R.string.library_subscriptions,
+            7 to R.string.library_podcasts,
+            8 to R.string.library_uploads,
             2 to R.string.library_downloads,
         )
         LazyRow(
@@ -320,6 +326,7 @@ fun LibraryScreen(
             return@Column
         }
         if (tab > 2) {
+            if (YtmClient.LibrarySection.entries[tab - 3] == YtmClient.LibrarySection.Uploads) UploadButton()
             LibrarySectionList(YtmClient.LibrarySection.entries[tab - 3], opener, onLongPress, bottomPadding)
             return@Column
         }

@@ -26,6 +26,8 @@ sealed interface ItemAction {
     data object EditPlaylist : ItemAction
     data object DeletePlaylist : ItemAction
     data object Credits : ItemAction
+    data object EpisodeDetails : ItemAction
+    data object GoToShow : ItemAction
     data object RemoveFromHistory : ItemAction
 }
 
@@ -56,13 +58,15 @@ fun itemActions(item: MusicItem, downloaded: Boolean = false, marks: ItemMarks =
     is MusicItem.Song -> buildList {
         add(ItemAction.PlayNext)
         add(ItemAction.AddToQueue)
-        add(ItemAction.Radio)
+        if (item.episode == null) add(ItemAction.Radio)
         addMarks(marks)
         add(ItemAction.SaveToPlaylist)
         if (item.ownPlaylistId != null && item.setVideoId != null) add(ItemAction.RemoveFromPlaylist)
         add(if (downloaded) ItemAction.RemoveDownload else ItemAction.Download)
         if (item.album?.browseId != null) add(ItemAction.GoToAlbum)
         if (item.artists.any { it.browseId != null }) add(ItemAction.GoToArtist)
+        if (item.episode?.show?.browseId != null) add(ItemAction.GoToShow)
+        if (item.episode?.description != null) add(ItemAction.EpisodeDetails)
         // Music videos and uploads by others have none.
         if (!item.isVideo) add(ItemAction.Credits)
         add(ItemAction.Share)

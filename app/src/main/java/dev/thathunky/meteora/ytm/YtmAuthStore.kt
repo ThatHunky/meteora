@@ -35,19 +35,27 @@ class YtmAuthStore @Inject constructor(
 
     val signedIn: Flow<Boolean> = context.ytmAuthStore.data.map { it[key] != null }
 
+    /** The channel of the account that requests act as; absent for the account itself. */
+    private val pageKey = stringPreferencesKey("page_id_encrypted")
+
+    /** Changes whenever another account or channel is acted as: pages of the account are then out of date. */
+    val session: Flow<Any> = context.ytmAuthStore.data.map { (it[key] != null) to it[pageKey] }
+
     @Volatile private var cached: String? = null
+    @Volatile private var cachedPage: String? = null
     @Volatile private var loaded = false
 
     override suspend fun headers(): Map<String, String>? {
         val cookies = cookies() ?: return null
         val sapisid = cookieValue(cookies, "SAPISID") ?: cookieValue(cookies, "__Secure-3PAPISID") ?: return null
         val ts = System.currentTimeMillis() / 1000
-        return mapOf(
+        return listOfNotNull(
+            cachedPage?.let { "X-Goog-PageId" to it },
             "Cookie" to cookies,
             "Authorization" to "SAPISIDHASH ${ts}_${sha1("$ts $sapisid ${YtmClient.ORIGIN}")}",
             "X-Origin" to YtmClient.ORIGIN,
             "X-Goog-AuthUser" to "0",
-        )
+        ).toMap()
     }
 
     /** True if the cookie header is a real signed-in session. */
@@ -56,15 +64,30 @@ class YtmAuthStore @Inject constructor(
 
     suspend fun save(cookies: String) {
         cached = cookies
+        cachedPage = null
         loaded = true
-        context.ytmAuthStore.edit { it[key] = secure.encrypt(cookies) }
+        context.ytmAuthStore.edit {
+            it[key] = secure.encrypt(cookies)
+            it.remove(pageKey)
+        }
+    }
+
+    /** Acts as [pageId] from now on; null: as the account itself. */
+    suspend fun actAs(pageId: String?) {
+        cookies()
+        cachedPage = pageId
+        context.ytmAuthStore.edit { if (pageId == null) it.remove(pageKey) else it[pageKey] = secure.encrypt(pageId) }
     }
 
     /** Sign out: drop stored cookies *and* everything the login WebView kept. */
     suspend fun signOut() {
         cached = null
+        cachedPage = null
         loaded = true
-        context.ytmAuthStore.edit { it.remove(key) }
+        context.ytmAuthStore.edit {
+            it.remove(key)
+            it.remove(pageKey)
+        }
         withContext(Dispatchers.Main) {
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()
@@ -74,7 +97,9 @@ class YtmAuthStore @Inject constructor(
 
     private suspend fun cookies(): String? {
         if (!loaded) {
-            cached = context.ytmAuthStore.data.first()[key]?.let(secure::decrypt)
+            val stored = context.ytmAuthStore.data.first()
+            cachedPage = stored[pageKey]?.let(secure::decrypt)
+            cached = stored[key]?.let(secure::decrypt)
             loaded = true
         }
         return cached

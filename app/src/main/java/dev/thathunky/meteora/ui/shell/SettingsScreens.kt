@@ -187,6 +187,7 @@ fun AccountSettingsScreen(vm: ShellViewModel, open: (Route) -> Unit, onBack: () 
     SettingsPage(R.string.ytm_account, onBack, bottomPadding) {
         // The page title already names the account; the state is what this page is about.
         StatusBlock(stringResource(if (ytmSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out))
+        if (ytmSignedIn) dev.thathunky.meteora.ui.settings.AccountSwitcher()
         if (ytmSignedIn) MButton(stringResource(R.string.signout_action), vm::signOutYtm, kind = ButtonKind.Outlined)
         else MButton(stringResource(R.string.signin_action), { open(SignInRoute) })
         Text(

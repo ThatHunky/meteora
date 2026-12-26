@@ -28,6 +28,8 @@ sealed interface MusicItem {
         val setVideoId: String? = null,
         /** The playlist of this account it was opened in, so it can be taken out of it. */
         val ownPlaylistId: String? = null,
+        /** Set when this is a podcast episode. */
+        val episode: Episode? = null,
     ) : MusicItem
 
     data class Album(
@@ -64,8 +66,31 @@ sealed interface MusicItem {
         val saved: Boolean? = null,
         /** Known to be this account's own, so it can be edited and deleted. */
         val own: Boolean = false,
-    ) : MusicItem
+    ) : MusicItem {
+        /** A podcast show: its page is behind [browseId], its episodes are the playlist [playlistId]. */
+        val isPodcast: Boolean get() = browseId.startsWith(PODCAST)
+        /** What its page is opened with. */
+        val pageId: String get() = if (isPodcast) browseId else playlistId
+    }
+
+    companion object {
+        /** How a show's browse id starts; the rest is a playlist id. */
+        const val PODCAST = "MPSP"
+    }
 }
+
+/** What a podcast episode has that a song has not. [date] and [length] are texts in the account's language. */
+data class Episode(
+    val show: ArtistRef? = null,
+    val date: String? = null,
+    val length: String? = null,
+    val description: String? = null,
+    /** How much of it the account has heard, 0 to 100. */
+    val heard: Int = 0,
+)
+
+/** One account or channel to act as. [pageId] is null for the Google account itself. */
+data class YtmAccount(val name: String, val handle: String?, val photo: String?, val pageId: String?, val selected: Boolean)
 
 /** A song's library toggle. Its tokens act on the account, like [ItemFeedback]'s: memory only, never logged. */
 data class LibraryToggle(val saved: Boolean, val addToken: String, val removeToken: String) {
