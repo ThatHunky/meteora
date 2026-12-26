@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -55,7 +56,8 @@ import dev.thathunky.meteora.ui.components.PageTitle
 import dev.thathunky.meteora.ui.components.SectionHeader
 import dev.thathunky.meteora.ui.components.rowSlotHeight
 import dev.thathunky.meteora.ui.components.Choice
-import dev.thathunky.meteora.ui.components.SegmentedChoice
+import dev.thathunky.meteora.data.LibraryActions
+import dev.thathunky.meteora.ui.components.MChip
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ytm.CollectionPage
 import dev.thathunky.meteora.ytm.MusicItem
@@ -106,7 +108,7 @@ class HomeViewModel @Inject constructor(private val ytm: YtmClient, auth: YtmAut
 }
 
 @HiltViewModel
-class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: YtmAuthStore) : ViewModel() {
+class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: YtmAuthStore, private val library: LibraryActions) : ViewModel() {
     val signedIn: StateFlow<Boolean> = auth.signedIn.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _liked = MutableStateFlow<Load<CollectionPage>>(Load.Loading)
     val liked: StateFlow<Load<CollectionPage>> = _liked.asStateFlow()
@@ -119,6 +121,7 @@ class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: Ytm
     private var job: Job? = null
     private var moreJob: Job? = null
     private var loadedAt = 0L
+    private var loadedVersion = 0
 
     init {
         viewModelScope.launch {
@@ -137,7 +140,7 @@ class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: Ytm
 
     /** Coming back to the Library: likes and playlists may have changed since, here or in the official app. */
     fun refreshIfOld() {
-        if (signedIn.value && loadedAt != 0L && SystemClock.elapsedRealtime() - loadedAt > OLD_MS) load(quiet = true)
+        if (signedIn.value && loadedAt != 0L && (library.version != loadedVersion || SystemClock.elapsedRealtime() - loadedAt > OLD_MS)) load(quiet = true)
     }
 
     /** [quiet]: the lists that show stay until the new ones are whole, and stay if those fail. */
@@ -145,6 +148,7 @@ class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: Ytm
         job?.cancel()
         moreJob?.cancel()
         loadedAt = SystemClock.elapsedRealtime()
+        loadedVersion = library.version
         job = viewModelScope.launch {
             val liked = launch {
                 if (quiet && _liked.value is Load.Ready) {
@@ -268,18 +272,28 @@ fun LibraryScreen(
         // The same title as Home and Settings, and the look's own toggle row instead of a
         // Material tab row, which drew the same in every look.
         PageTitle(stringResource(R.string.nav_library))
-        SegmentedChoice(
-            options = listOf(
-                Choice(0, stringResource(R.string.library_liked)),
-                Choice(1, stringResource(R.string.filter_playlists)),
-                Choice(2, stringResource(R.string.library_downloads)),
-            ),
-            selected = tab,
-            onSelect = { tab = it },
-            modifier = Modifier.padding(horizontal = look.screenPadding, vertical = 8.dp),
+        // Chips that scroll: seven names do not fit a segmented row. The numbers are saved state, so new ones go last.
+        val names = listOf(
+            0 to R.string.library_liked,
+            1 to R.string.filter_playlists,
+            3 to R.string.filter_songs,
+            4 to R.string.filter_albums,
+            5 to R.string.filter_artists,
+            6 to R.string.library_subscriptions,
+            2 to R.string.library_downloads,
         )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = look.screenPadding, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(names, key = { it.first }) { (i, name) -> MChip(stringResource(name), selected = tab == i, onClick = { tab = i }) }
+        }
         if (tab == 2) {
             dev.thathunky.meteora.ui.downloads.DownloadsTab(bottomPadding)
+            return@Column
+        }
+        if (tab > 2) {
+            LibrarySectionList(YtmClient.LibrarySection.entries[tab - 3], opener, onLongPress, bottomPadding)
             return@Column
         }
         // An empty list has nothing to pull on, so it gets a button.
@@ -303,6 +317,30 @@ fun LibraryScreen(
                     dev.thathunky.meteora.ui.library.PlaylistsGrid(items, opener, onLongPress, bottomPadding)
                 }
             }
+        }
+    }
+}
+
+/** Songs as rows, the rest as rows with their own artwork shape, in YouTube's order or by title. */
+@Composable
+private fun LibrarySectionList(
+    section: YtmClient.LibrarySection,
+    opener: Opener,
+    onLongPress: (MusicItem) -> Unit,
+    bottomPadding: Dp,
+    vm: LibrarySectionsViewModel = hiltViewModel(),
+) {
+    LaunchedEffect(section, vm) { vm.open(section) }
+    val lists by vm.lists.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    val retry = { vm.refresh(section) }
+    PullToRefreshBox(isRefreshing = refreshing && lists[section] is Load.Ready, onRefresh = retry, modifier = Modifier.fillMaxSize()) {
+        Loaded(lists[section] ?: Load.Loading, onRetry = retry, bottomPadding = bottomPadding) { items ->
+            if (items.isEmpty()) {
+                MessageState(stringResource(R.string.empty_library_section), action = stringResource(R.string.action_try_again) to retry, bottomPadding = bottomPadding)
+                return@Loaded
+            }
+            ItemList(items, opener, onLongPress, bottomPadding, stateKey = section.name)
         }
     }
 }

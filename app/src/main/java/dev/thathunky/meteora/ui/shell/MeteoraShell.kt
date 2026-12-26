@@ -1,5 +1,6 @@
 package dev.thathunky.meteora.ui.shell
 
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +66,10 @@ import dev.thathunky.meteora.ui.components.MeteoraNavBar
 import dev.thathunky.meteora.ui.components.NavItem
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.data.ConnectionState
+import dev.thathunky.meteora.data.LibraryActions
+import dev.thathunky.meteora.ytm.Shelf
+import dev.thathunky.meteora.ui.browse.ShelfScreen
+import dev.thathunky.meteora.ui.browse.marksOf
 import dev.thathunky.meteora.stream.StreamQuality
 import dev.thathunky.meteora.ui.browse.ActionsViewModel
 import dev.thathunky.meteora.ui.browse.ArtistScreen
@@ -149,6 +154,19 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         }
     }
     val longPress: (MusicItem) -> Unit = { sheetFor = it }
+    val openMore: (Shelf) -> Unit = { shelf ->
+        shelf.more?.let { m ->
+            val list = m.playlistId
+            push(if (list != null) PlaylistRoute(list, m.params, shelf.title) else ShelfRoute(m.browseId, m.params, shelf.title))
+        }
+    }
+    val changed by actions.library.changed.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        actions.library.failed.collect { f ->
+            val text = if (f == LibraryActions.Failure.SignedOut) R.string.library_change_signed_out else R.string.library_change_failed
+            Toast.makeText(context.applicationContext, context.getString(text), Toast.LENGTH_LONG).show()
+        }
+    }
     // Here rather than in the sheet: its "which artist?" dialog outlives the sheet.
     val hideArtist = dev.thathunky.meteora.ui.filter.rememberHideArtist()
     val notInterested = dev.thathunky.meteora.ui.filter.rememberNotInterested()
@@ -184,8 +202,9 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         entry<DownloadsRoute> { dev.thathunky.meteora.ui.downloads.DownloadsScreen(contentBottom) }
         entry<SignInRoute> { SignInScreen(onDone = { leave(SignInRoute) }) }
         entry<AlbumRoute> { r -> CollectionScreen(r.browseId, isAlbum = true, opener, longPress, contentBottom) }
-        entry<PlaylistRoute> { r -> CollectionScreen(r.playlistId, isAlbum = false, opener, longPress, contentBottom) }
-        entry<ArtistRoute> { r -> ArtistScreen(r.browseId, opener, longPress, contentBottom) }
+        entry<PlaylistRoute> { r -> CollectionScreen(r.playlistId, isAlbum = false, opener, longPress, contentBottom, params = r.params, titleIfNone = r.title) }
+        entry<ShelfRoute> { r -> ShelfScreen(r.browseId, r.params, r.title, opener, longPress, contentBottom) }
+        entry<ArtistRoute> { r -> ArtistScreen(r.browseId, opener, longPress, openMore, contentBottom) }
         entry<SettingsRoute> { SettingsScreen(vm, push, contentBottom) }
         entry<SettingsAppearanceRoute> { AppearanceSettingsScreen(goBack, contentBottom) }
         entry<SettingsPlaybackRoute> { PlaybackSettingsScreen(vm, goBack, contentBottom) }
@@ -268,6 +287,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     sheetFor?.let { item ->
         ItemActionsSheet(
             item = item,
+            marks = marksOf(item, changed),
             onAction = { a ->
                 when (a) {
                     ItemAction.Play -> actions.play(item)
@@ -279,7 +299,15 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     ItemAction.Download -> actions.download(item)
                     ItemAction.RemoveDownload -> actions.removeDownload(item)
                     ItemAction.GoToAlbum -> (item as? MusicItem.Song)?.album?.browseId?.let { push(AlbumRoute(it)) }
-                    ItemAction.GoToArtist -> (item as? MusicItem.Song)?.artists?.firstNotNullOfOrNull { it.browseId }?.let { push(ArtistRoute(it)) }
+                    ItemAction.GoToArtist -> when (item) {
+                        is MusicItem.Song -> item.artists
+                        is MusicItem.Album -> item.artists
+                        else -> emptyList()
+                    }.firstNotNullOfOrNull { it.browseId }?.let { push(ArtistRoute(it)) }
+                    ItemAction.Save -> actions.setSaved(item, true)
+                    ItemAction.Unsave -> actions.setSaved(item, false)
+                    ItemAction.Like -> (item as? MusicItem.Song)?.let { actions.setLiked(it, true) }
+                    ItemAction.Unlike -> (item as? MusicItem.Song)?.let { actions.setLiked(it, false) }
                     ItemAction.HideArtist -> hideArtist(dev.thathunky.meteora.ui.filter.hideableArtists(item), item.feedback?.dontRecommendArtist)
                     ItemAction.NotInterested -> notInterested(item)
                 }

@@ -706,6 +706,12 @@ class LocalEngine @Inject constructor(
     )
 
     /** Take YouTube's like statuses, except for tracks rated here since: ours is newer. Main thread. */
+    /** Liked or unliked from a menu, not from the player: the player's heart follows. */
+    fun noteLike(videoId: String, on: Boolean) = scope.launch(Dispatchers.Main) {
+        likes[videoId] = if (on) LikeStatus.Like else LikeStatus.Indifferent
+        publish()
+    }
+
     private fun mergeLikes(fromYouTube: Map<String, LikeStatus>) {
         for ((id, status) in fromYouTube) if (id !in ratedHere) likes[id] = status
     }

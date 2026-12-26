@@ -55,8 +55,44 @@ class YtmClient(
 
     suspend fun album(browseId: String): CollectionPage = YtmParser.collection(browse(browseId))
 
-    suspend fun playlist(playlistId: String): CollectionPage =
-        YtmParser.collection(browse(if (playlistId.startsWith("VL")) playlistId else "VL$playlistId"))
+    /** [params]: from a shelf's [MoreLink]. */
+    suspend fun playlist(playlistId: String, params: String? = null): CollectionPage =
+        YtmParser.collection(browse(if (playlistId.startsWith("VL")) playlistId else "VL$playlistId", params))
+
+    /** Every item of a grid or list page: a shelf's "More", or one of the [LibrarySection]s. */
+    suspend fun items(browseId: String, params: String? = null): List<MusicItem> {
+        var (items, token) = YtmParser.items(browse(browseId, params))
+        val seen = HashSet<String>()
+        while (true) {
+            val t = token ?: return items
+            if (!seen.add(t.value) || seen.size > MAX_PAGES) return items
+            val (more, next) = YtmParser.items(browseMore(t))
+            items = items + more
+            token = next
+        }
+    }
+
+    /** The library's own lists. The ids are from memory and need a signed-in check (docs/page-controls-plan.md). */
+    enum class LibrarySection(val browseId: String) {
+        Songs("FEmusic_liked_videos"),
+        Albums("FEmusic_liked_albums"),
+        Artists("FEmusic_library_corpus_track_artists"),
+        Subscriptions("FEmusic_library_corpus_artists"),
+    }
+
+    /** Save an album or playlist to the library, or take it out. Throws when YouTube refuses. */
+    suspend fun savePlaylist(playlistId: String, save: Boolean) {
+        post(if (save) "like/like" else "like/removelike", buildJsonObject {
+            putJsonObject("target") { put("playlistId", playlistId.removePrefix("VL")) }
+        })
+    }
+
+    /** [channelId] from the page's [Subscription], not its browse id. */
+    suspend fun subscribe(channelId: String, subscribe: Boolean) {
+        post(if (subscribe) "subscription/subscribe" else "subscription/unsubscribe", buildJsonObject {
+            putJsonArray("channelIds") { add(channelId) }
+        })
+    }
 
     suspend fun artist(browseId: String): ArtistPage = YtmParser.artist(browse(browseId))
 
@@ -172,7 +208,10 @@ class YtmClient(
         return ok
     }
 
-    suspend fun browse(browseId: String): JsonElement = post("browse", buildJsonObject { put("browseId", browseId) })
+    suspend fun browse(browseId: String, params: String? = null): JsonElement = post("browse", buildJsonObject {
+        put("browseId", browseId)
+        params?.let { put("params", it) }
+    })
 
     /** The lyrics tab's browse id for [videoId] (one `next` call), or null when the response has none. */
     suspend fun lyricsId(videoId: String): String? = YtmParser.lyricsId(nextRaw(videoId))

@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
+import android.os.SystemClock
+import dev.thathunky.meteora.data.LibraryActions
+import dev.thathunky.meteora.ytm.MoreLink
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -119,7 +122,7 @@ class SearchViewModel @Inject constructor(private val ytm: YtmClient) : ViewMode
 }
 
 @HiltViewModel
-class CollectionViewModel @Inject constructor(private val ytm: YtmClient) : ViewModel() {
+class CollectionViewModel @Inject constructor(private val ytm: YtmClient, private val library: LibraryActions) : ViewModel() {
     private val _page = MutableStateFlow<Load<CollectionPage>>(Load.Loading)
     val page: StateFlow<Load<CollectionPage>> = _page.asStateFlow()
     private val _more = MutableStateFlow(More.None)
@@ -127,14 +130,16 @@ class CollectionViewModel @Inject constructor(private val ytm: YtmClient) : View
     private var loadedId: String? = null
     private var job: Job? = null
 
-    fun load(id: String, isAlbum: Boolean, force: Boolean = false) {
+    fun load(id: String, isAlbum: Boolean, force: Boolean = false, params: String? = null) {
         if (loadedId == id && !force) return
         loadedId = id
         job?.cancel()
         job = viewModelScope.launch {
             _more.value = More.None
             _page.value = Load.Loading
-            _page.value = loading { if (isAlbum) ytm.album(id) else ytm.playlist(id) }
+            _page.value = loading { if (isAlbum) ytm.album(id) else ytm.playlist(id, params) }.also { p ->
+                library.forget((p as? Load.Ready)?.value?.playlistId?.let(LibraryActions::savedKey))
+            }
             _page.fillIn(ytm, _more)
         }
     }
@@ -147,7 +152,7 @@ class CollectionViewModel @Inject constructor(private val ytm: YtmClient) : View
 }
 
 @HiltViewModel
-class ArtistViewModel @Inject constructor(private val ytm: YtmClient) : ViewModel() {
+class ArtistViewModel @Inject constructor(private val ytm: YtmClient, private val library: LibraryActions) : ViewModel() {
     private val _page = MutableStateFlow<Load<ArtistPage>>(Load.Loading)
     val page: StateFlow<Load<ArtistPage>> = _page.asStateFlow()
     private var loadedId: String? = null
@@ -157,8 +162,68 @@ class ArtistViewModel @Inject constructor(private val ytm: YtmClient) : ViewMode
         loadedId = id
         viewModelScope.launch {
             _page.value = Load.Loading
-            _page.value = loading { ytm.artist(id) }
+            _page.value = loading { ytm.artist(id) }.also { p ->
+                library.forget((p as? Load.Ready)?.value?.subscription?.channelId?.let(LibraryActions::channelKey))
+            }
         }
+    }
+}
+
+/** A grid behind a shelf's "More". */
+@HiltViewModel
+class ShelfViewModel @Inject constructor(private val ytm: YtmClient) : ViewModel() {
+    private val _items = MutableStateFlow<Load<List<MusicItem>>>(Load.Loading)
+    val items: StateFlow<Load<List<MusicItem>>> = _items.asStateFlow()
+    private var loaded: MoreLink? = null
+
+    fun load(link: MoreLink, force: Boolean = false) {
+        if (loaded == link && !force) return
+        loaded = link
+        viewModelScope.launch {
+            _items.value = Load.Loading
+            _items.value = loading { ytm.items(link.browseId, link.params) }
+        }
+    }
+}
+
+/** Library → Songs, Albums, Artists, Subscriptions: each read when first opened. */
+@HiltViewModel
+class LibrarySectionsViewModel @Inject constructor(private val ytm: YtmClient, private val library: LibraryActions) : ViewModel() {
+    private val _lists = MutableStateFlow<Map<YtmClient.LibrarySection, Load<List<MusicItem>>>>(emptyMap())
+    val lists: StateFlow<Map<YtmClient.LibrarySection, Load<List<MusicItem>>>> = _lists.asStateFlow()
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+    private val readAt = HashMap<YtmClient.LibrarySection, Pair<Long, Int>>()
+    private var job: Job? = null
+
+    /** On opening [s]: read it if it is new, older than half a minute, or something was saved here since. */
+    fun open(s: YtmClient.LibrarySection) {
+        val (at, version) = readAt[s] ?: return load(s)
+        if (_lists.value[s] !is Load.Ready || version != library.version || SystemClock.elapsedRealtime() - at > OLD_MS) load(s)
+    }
+
+    fun refresh(s: YtmClient.LibrarySection) {
+        load(s)
+        _refreshing.value = true
+    }
+
+    private fun load(s: YtmClient.LibrarySection) {
+        job?.cancel()
+        _refreshing.value = false
+        // A list that shows stays until the new one is whole, and stays if that fails.
+        val keep = _lists.value[s] is Load.Ready
+        if (!keep) _lists.value += s to Load.Loading
+        job = viewModelScope.launch {
+            val version = library.version
+            val fresh = loading { ytm.items(s.browseId) }
+            if (!keep || fresh is Load.Ready) _lists.value += s to fresh
+            if (fresh is Load.Ready) readAt[s] = SystemClock.elapsedRealtime() to version
+            _refreshing.value = false
+        }
+    }
+
+    private companion object {
+        const val OLD_MS = 30_000L
     }
 }
 

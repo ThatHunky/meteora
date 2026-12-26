@@ -17,7 +17,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class AlbumRoute(val browseId: String) : Route
 
-@Serializable data class PlaylistRoute(val playlistId: String) : Route
+/** [params] and [title]: a track list behind an artist's "More", which does not name itself. */
+@Serializable data class PlaylistRoute(val playlistId: String, val params: String? = null, val title: String? = null) : Route
+
+/** A grid behind a shelf's "More". */
+@Serializable data class ShelfRoute(val browseId: String, val params: String?, val title: String) : Route
 
 @Serializable data class ArtistRoute(val browseId: String) : Route
 

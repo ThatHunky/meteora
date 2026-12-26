@@ -3,6 +3,7 @@ package dev.thathunky.meteora.data
 import androidx.media3.common.util.UnstableApi
 import dev.thathunky.meteora.companion.Command
 import dev.thathunky.meteora.di.AppScope
+import dev.thathunky.meteora.domain.LikeStatus
 import dev.thathunky.meteora.domain.PlayIntent
 import dev.thathunky.meteora.downloads.toLocalSong
 import dev.thathunky.meteora.playback.toLocal
@@ -28,6 +29,7 @@ class MusicActions @Inject constructor(
     private val ytm: YtmClient,
     @AppScope private val scope: CoroutineScope,
     private val downloads: dev.thathunky.meteora.downloads.DownloadManager,
+    val library: LibraryActions,
 ) {
     private val pc get() = router.pc
 
@@ -134,6 +136,28 @@ class MusicActions @Inject constructor(
                 pc.state.first { it?.playlistId == playlistId && it.queue.isNotEmpty() && !it.isGenerating }
             }?.let { if (!it.shuffle) pc.send(Command.ToggleShuffle) }
         }
+    }
+
+    /** Save an album, playlist or song to the library, or take it out. */
+    fun setSaved(item: MusicItem, on: Boolean) {
+        when (item) {
+            is MusicItem.Song -> item.library?.let { library.setInLibrary(item.videoId, it, on) }
+            is MusicItem.Playlist -> library.setSaved(item.playlistId, on)
+            is MusicItem.Album -> withAlbumPlaylist(item) { library.setSaved(it, on) }
+            is MusicItem.Artist -> Unit
+        }
+    }
+
+    /** From a song's menu. The player's own heart follows when that song is the one playing. */
+    fun setLiked(song: MusicItem.Song, on: Boolean) {
+        val playing = (if (router.isPhone) router.local.state else pc.state).value?.track?.takeIf { it.videoId == song.videoId }
+        if (playing != null && playing.like != LikeStatus.Unknown) {
+            // The player would not hear of a like given past it, so it gives this one itself.
+            if ((playing.like == LikeStatus.Like) != on) router.send(Command.ToggleLike)
+            library.note(LibraryActions.likeKey(song.videoId), on)
+            return
+        }
+        library.setLiked(song.videoId, on) { router.local.noteLike(song.videoId, on) }
     }
 
     fun playNext(item: MusicItem) = enqueue(item, next = true)

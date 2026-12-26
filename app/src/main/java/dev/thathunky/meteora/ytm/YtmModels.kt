@@ -20,6 +20,10 @@ sealed interface MusicItem {
         /** How this track's time lines up with [videoCounterpartId]'s; empty when YouTube gave none. */
         val segments: List<VideoSegment> = emptyList(),
         override val feedback: ItemFeedback? = null,
+        /** Whether the account likes it, when the row says; signed out always false. */
+        val liked: Boolean? = null,
+        /** Save to library / Remove from library, when the row offers it to this account. */
+        val library: LibraryToggle? = null,
     ) : MusicItem
 
     data class Album(
@@ -32,6 +36,8 @@ sealed interface MusicItem {
         /** The artists the subtitle links to, when it does (the content filter's Hide artist). */
         val artists: List<ArtistRef> = emptyList(),
         override val feedback: ItemFeedback? = null,
+        /** In the library; null when YouTube does not offer saving it. */
+        val saved: Boolean? = null,
     ) : MusicItem
 
     data class Artist(
@@ -50,7 +56,14 @@ sealed interface MusicItem {
         override val thumbnail: String?,
         val playlistId: String,
         override val feedback: ItemFeedback? = null,
+        /** In the library; null when YouTube does not offer saving it (your own playlist). */
+        val saved: Boolean? = null,
     ) : MusicItem
+}
+
+/** A song's library toggle. Its tokens act on the account, like [ItemFeedback]'s: memory only, never logged. */
+data class LibraryToggle(val saved: Boolean, val addToken: String, val removeToken: String) {
+    override fun toString() = "LibraryToggle(saved=$saved)"
 }
 
 /**
@@ -76,7 +89,14 @@ data class AlbumRef(val name: String, val browseId: String?)
 /** One piece of a `segmentMap`: from [audioStartMs] in the song, [durationMs] long, is [videoStartMs] in its video. */
 data class VideoSegment(val audioStartMs: Long, val videoStartMs: Long, val durationMs: Long)
 
-data class Shelf(val title: String, val items: List<MusicItem>, val moreBrowseId: String? = null)
+/** [more]: the page behind the shelf's "More", when there is one that can be shown. */
+data class Shelf(val title: String, val items: List<MusicItem>, val more: MoreLink? = null)
+
+/** A page of the same kind can need [params] to show what was asked for (an artist's albums or singles). */
+data class MoreLink(val browseId: String, val params: String?) {
+    /** A list of tracks, shown as a playlist; otherwise a grid of cards. */
+    val playlistId: String? get() = browseId.takeIf { it.startsWith("VL") }?.removePrefix("VL")
+}
 
 data class SearchResults(val top: MusicItem?, val items: List<MusicItem>)
 
@@ -90,6 +110,13 @@ data class CollectionPage(
     val tracks: List<MusicItem.Song>,
     /** Where the next tracks are; null once [tracks] is the whole list. */
     val next: PageToken? = null,
+    /** In the library; null when YouTube does not offer saving it (your own playlist). */
+    val saved: Boolean? = null,
+    /** The album's artists, with their pages where YouTube links them. */
+    val artists: List<ArtistRef> = emptyList(),
+    val description: String? = null,
+    /** Below an album's tracks: "Releases for you" and the like. */
+    val shelves: List<Shelf> = emptyList(),
 ) {
     operator fun plus(more: TrackPage) = copy(tracks = tracks + more.tracks, next = more.next)
 }
@@ -111,7 +138,13 @@ data class ArtistPage(
     /** Artist radio / shuffle playlist ids if offered. */
     val radioPlaylistId: String?,
     val shufflePlaylistId: String?,
+    val subscription: Subscription? = null,
+    /** "212M monthly audience", translated by YouTube. */
+    val audience: String? = null,
 )
+
+/** [channelId] is the subscribe button's own: it can differ from the artist page's browse id. */
+data class Subscription(val channelId: String, val subscribed: Boolean, val count: String?)
 
 /** A watch queue from the `next` endpoint; [startIndex] is the item the player starts on. */
 /** [likes]: video id → like status, for the tracks the response says it for (signed in only). */

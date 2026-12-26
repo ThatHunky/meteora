@@ -2,7 +2,28 @@ package dev.thathunky.meteora.ui.browse
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import dev.thathunky.meteora.data.LibraryActions
+import dev.thathunky.meteora.library.LibraryChoices
+import dev.thathunky.meteora.library.LibraryCollation
+import dev.thathunky.meteora.library.LibraryScreen
+import dev.thathunky.meteora.library.LibrarySort
+import dev.thathunky.meteora.library.SectionedList
+import dev.thathunky.meteora.ui.components.MChip
+import dev.thathunky.meteora.ui.components.MenuChoice
+import dev.thathunky.meteora.ui.components.SortGroupBar
+import dev.thathunky.meteora.ui.library.sortChoice
+import dev.thathunky.meteora.ytm.Shelf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -130,23 +151,39 @@ fun CollectionScreen(
     opener: Opener,
     onLongPress: (MusicItem) -> Unit,
     bottomPadding: Dp,
+    params: String? = null,
+    titleIfNone: String? = null,
     vm: CollectionViewModel = hiltViewModel(),
     actionsVm: ActionsViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(id, vm) { vm.load(id, isAlbum) }
+    LaunchedEffect(id, params, vm) { vm.load(id, isAlbum, params = params) }
     val page by vm.page.collectAsStateWithLifecycle()
     val more by vm.more.collectAsStateWithLifecycle()
     val actions = actionsVm.actions
     val haptics = LocalHapticFeedback.current
-    Loaded(page, onRetry = { vm.load(id, isAlbum, force = true) }, bottomPadding = bottomPadding) { p ->
-        val pid = p.playlistId ?: if (!isAlbum) id else null
+    val changed by actions.library.changed.collectAsStateWithLifecycle()
+    val locale = LocalConfiguration.current.locales[0]
+    val collation = remember(locale) { LibraryCollation(locale) }
+    var find by rememberSaveable { mutableStateOf<String?>(null) }
+    var sort by rememberSaveable { mutableStateOf(LibrarySort.Default) }
+    Loaded(page, onRetry = { vm.load(id, isAlbum, force = true, params = params) }, bottomPadding = bottomPadding) { p ->
+        val pid = p.playlistId ?: if (!isAlbum) id.removePrefix("VL") else null
+        val title = p.title.ifBlank { titleIfNone.orEmpty() }
+        val art = p.thumbnail ?: p.tracks.firstOrNull()?.thumbnail
+        val self = if (isAlbum) MusicItem.Album(id, title, p.subtitle, art, p.playlistId, p.artists, saved = p.saved)
+        else MusicItem.Playlist("VL${id.removePrefix("VL")}", title, p.subtitle, art, id.removePrefix("VL"), saved = p.saved)
+        val artistPage = p.artists.firstOrNull { it.browseId != null }
+        val tracks = remember(p.tracks, sort, find, collation) { arranged(p.tracks, sort, find, collation) }
         LazyColumn(contentPadding = PaddingValues(bottom = bottomPadding)) {
             item {
-                Hero(p.thumbnail, p.title, p.subtitle, p.secondSubtitle, round = false)
+                Hero(
+                    art, title, p.subtitle, p.secondSubtitle, round = false,
+                    onSubtitle = artistPage?.let { a -> { opener.open(MusicItem.Artist(a.browseId!!, a.name, "", null)) } },
+                )
                 // Laid out by measured width: four text buttons do not fit one line in Terminal or
                 // in Ukrainian, and Row's weights cut Shuffle even when the four did fit.
                 ActionRow(
-                    listOf(
+                    listOfNotNull(
                         RowAction(priority = 0, weight = 1.4f) {
                             MButton(
                                 stringResource(R.string.action_play),
@@ -166,18 +203,45 @@ fun CollectionScreen(
                                 modifier = Modifier.height(56.dp),
                             )
                         },
-                        RowAction(priority = 2) {
-                            dev.thathunky.meteora.ui.downloads.CollectionDownloadButton(p, pid ?: id, if (isAlbum) id else "VL${id.removePrefix("VL")}", isAlbum)
-                        },
-                        RowAction(priority = 3) {
-                            ShareButton {
-                                if (isAlbum) MusicItem.Album(id, p.title, p.subtitle, p.thumbnail, p.playlistId)
-                                else MusicItem.Playlist("VL${id.removePrefix("VL")}", p.title, p.subtitle, p.thumbnail, id.removePrefix("VL"))
+                        marksOf(self, changed).saved?.let { saved ->
+                            RowAction(priority = 2) {
+                                val label = stringResource(if (saved) R.string.action_unsave_library else R.string.action_save_library)
+                                MIconButton(
+                                    if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                    label,
+                                    onClick = { actions.setSaved(self, !saved) },
+                                    kind = IconKind.Tonal,
+                                    text = stringResource(if (saved) R.string.saved_short else R.string.save_short),
+                                    modifier = Modifier.heightIn(min = 56.dp).widthIn(min = 56.dp),
+                                )
                             }
                         },
+                        RowAction(priority = 3) {
+                            dev.thathunky.meteora.ui.downloads.CollectionDownloadButton(
+                                p.copy(title = title, thumbnail = art), pid ?: id, if (isAlbum) id else "VL${id.removePrefix("VL")}", isAlbum,
+                            )
+                        },
+                        RowAction(priority = 4) { PageMenuButton { onLongPress(self) } },
                     ),
                     Modifier.fillMaxWidth().padding(horizontal = LocalLook.current.screenPadding, vertical = 12.dp),
                 )
+                p.description?.let { Description(it) }
+            }
+            if (!isAlbum && p.tracks.size > 1) {
+                item(key = "bar", contentType = "bar") {
+                    TrackListBar(find, { find = it }, sort, { sort = it })
+                }
+            }
+            if (tracks.isEmpty() && p.tracks.isNotEmpty()) {
+                item(key = "notfound") {
+                    Text(
+                        stringResource(if (more == More.Loading) R.string.find_not_yet else R.string.find_none),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    )
+                }
             }
             if (p.tracks.isEmpty()) {
                 item(key = "empty") {
@@ -190,7 +254,7 @@ fun CollectionScreen(
                     )
                 }
             }
-            itemsIndexed(p.tracks, key = { i, t -> "$i:${t.videoId}" }) { i, t ->
+            itemsIndexed(tracks, key = { i, t -> "$i:${t.videoId}" }) { i, t ->
                 MRow(
                     headline = t.title,
                     supporting = t.subtitleText(),
@@ -203,6 +267,7 @@ fun CollectionScreen(
                             ArtworkFrame(t.thumbnail, ArtKind.Small, Modifier.size(if (LocalLook.current.id == LookId.Expressive) 48.dp else LocalLook.current.rowArt))
                         }
                     },
+                    trailing = { RowMenuButton { onLongPress(t) } },
                     modifier = Modifier.combinedClickable(
                         onClick = { if (pid != null) actions.playCollectionTrack(pid, t.videoId) else opener.open(t) },
                         onLongClick = {
@@ -213,8 +278,69 @@ fun CollectionScreen(
                 )
             }
             moreRow(more, vm::retryMore)
+            p.shelves.forEachIndexed { i, shelf ->
+                item(key = "sh$i") { SectionHeader(shelf.title) }
+                item(key = "sc$i") { ShelfRow(shelf.items, opener, onLongPress) }
+            }
         }
     }
+}
+
+/** A playlist's tracks as the page shows them: only those that match [find], by [sort]. */
+internal fun arranged(tracks: List<MusicItem.Song>, sort: LibrarySort, find: String?, collation: LibraryCollation): List<MusicItem.Song> {
+    val q = find?.trim().orEmpty()
+    val found = if (q.isEmpty()) tracks else tracks.filter { t ->
+        t.title.contains(q, ignoreCase = true) || t.artists.any { it.name.contains(q, ignoreCase = true) } || t.album?.name?.contains(q, ignoreCase = true) == true
+    }
+    if (sort == LibrarySort.Default) return found
+    return SectionedList.build(found, sort, collation, id = { it.videoId }, title = { it.title }, artist = { it.artists.firstOrNull()?.name }, album = { it.album?.name }).items
+}
+
+/** Sort, and find in playlist. [find] is null while the field is closed. */
+@Composable
+private fun TrackListBar(find: String?, onFind: (String?) -> Unit, sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
+    Column {
+        SortGroupBar {
+            MenuChoice(stringResource(R.string.lib_sort), LibraryChoices.sortsFor(LibraryScreen.Liked).map { sortChoice(it) }, sort, onSort)
+            MChip(stringResource(R.string.find_in_playlist), selected = find != null, onClick = { onFind(if (find == null) "" else null) })
+        }
+        if (find != null) {
+            OutlinedTextField(
+                value = find,
+                onValueChange = onFind,
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.find_in_playlist)) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = LocalLook.current.screenPadding, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+/** Three lines, all of it on a tap. */
+@Composable
+private fun Description(text: String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = if (open) Int.MAX_VALUE else 3,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = LocalLook.current.screenPadding, vertical = 8.dp),
+    )
+}
+
+/** The ⋮ at the end of a page's button row: the page's own menu, Share included. */
+@Composable
+private fun PageMenuButton(onClick: () -> Unit) {
+    MIconButton(
+        Icons.Outlined.MoreVert,
+        stringResource(R.string.action_more),
+        onClick,
+        kind = IconKind.Tonal,
+        text = "⋮",
+        modifier = Modifier.heightIn(min = 56.dp).widthIn(min = 56.dp),
+    )
 }
 
 /** The end of a list whose later pages are still coming, or stopped coming. Nothing once it is whole. */
@@ -246,17 +372,19 @@ fun ArtistScreen(
     browseId: String,
     opener: Opener,
     onLongPress: (MusicItem) -> Unit,
+    onMore: (Shelf) -> Unit,
     bottomPadding: Dp,
     vm: ArtistViewModel = hiltViewModel(),
     actionsVm: ActionsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(browseId, vm) { vm.load(browseId) }
     val page by vm.page.collectAsStateWithLifecycle()
+    val changed by actionsVm.actions.library.changed.collectAsStateWithLifecycle()
     Loaded(page, onRetry = { vm.load(browseId, force = true) }, bottomPadding = bottomPadding) { p ->
         @Suppress("NAME_SHADOWING") val p = dev.thathunky.meteora.ui.filter.rememberFilteredArtistPage(p)
         LazyColumn(contentPadding = PaddingValues(bottom = bottomPadding)) {
             item {
-                Hero(p.thumbnail, p.name, null, null, round = true)
+                Hero(p.thumbnail, p.name, p.audience, null, round = true)
                 // "[ увімкнути радіо ]" alone is about 160 dp in Terminal: measured, not weighted.
                 ActionRow(
                     listOfNotNull(
@@ -281,13 +409,43 @@ fun ArtistScreen(
                                 )
                             }
                         },
-                        RowAction(priority = 2) { ShareButton { MusicItem.Artist(browseId, p.name, "", p.thumbnail) } },
+                        // The songs shelf's "More" is a playlist of all of them.
+                        p.shelves.firstOrNull { s -> s.more?.playlistId != null && s.items.all { it is MusicItem.Song && !it.isVideo } }?.more?.playlistId?.let { pid ->
+                            RowAction(priority = 3) {
+                                MButton(
+                                    stringResource(R.string.action_play_all),
+                                    onClick = { actionsVm.actions.play(MusicItem.Playlist("VL$pid", p.name, "", null, pid)) },
+                                    kind = ButtonKind.Tonal,
+                                    icon = Icons.Filled.PlayArrow,
+                                    modifier = Modifier.height(56.dp),
+                                )
+                            }
+                        },
+                        p.subscription?.let { s ->
+                            RowAction(priority = 2) {
+                                val on = changed[LibraryActions.channelKey(s.channelId)] ?: s.subscribed
+                                val label = stringResource(if (on) R.string.action_subscribed else R.string.action_subscribe)
+                                MButton(
+                                    listOfNotNull(label, s.count).joinToString(" · "),
+                                    onClick = { actionsVm.actions.library.setSubscribed(s.channelId, !on) },
+                                    kind = if (on) ButtonKind.Tonal else ButtonKind.Outlined,
+                                    modifier = Modifier.height(56.dp),
+                                )
+                            }
+                        },
+                        RowAction(priority = 4) { PageMenuButton { onLongPress(MusicItem.Artist(browseId, p.name, "", p.thumbnail)) } },
                     ),
                     Modifier.fillMaxWidth().padding(horizontal = LocalLook.current.screenPadding, vertical = 12.dp),
                 )
+                p.description?.let { Description(it) }
             }
             p.shelves.forEachIndexed { si, shelf ->
-                item(key = "h$si") { SectionHeader(shelf.title) }
+                item(key = "h$si") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionHeader(shelf.title, Modifier.weight(1f))
+                        if (shelf.more != null) MButton(stringResource(R.string.action_more), { onMore(shelf) }, kind = ButtonKind.Text)
+                    }
+                }
                 if (shelf.items.all { it is MusicItem.Song }) {
                     // distinctBy as in every other list: a repeated song would reuse a lazy key and crash.
                     items(shelf.items.distinctBy { it.key() }.take(5), key = { "s$si:${it.key()}" }) { item ->
@@ -301,20 +459,6 @@ fun ArtistScreen(
     }
 }
 
-/** The share icon at the end of a page's button row. [item] is built only on tap. */
-@Composable
-private fun ShareButton(item: () -> MusicItem) {
-    val context = LocalContext.current
-    MIconButton(
-        Icons.Outlined.Share,
-        stringResource(R.string.action_share),
-        onClick = { context.share(item()) },
-        kind = IconKind.Tonal,
-        text = stringResource(R.string.action_share),
-        modifier = Modifier.heightIn(min = 56.dp).widthIn(min = 56.dp),
-    )
-}
-
 @Composable
 fun ShelfRow(items: List<MusicItem>, opener: Opener, onLongPress: (MusicItem) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = LocalLook.current.screenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -325,7 +469,7 @@ fun ShelfRow(items: List<MusicItem>, opener: Opener, onLongPress: (MusicItem) ->
 }
 
 @Composable
-private fun Hero(thumbnail: String?, title: String, subtitle: String?, second: String?, round: Boolean) {
+private fun Hero(thumbnail: String?, title: String, subtitle: String?, second: String?, round: Boolean, onSubtitle: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val look = LocalLook.current
     Box(
@@ -343,7 +487,13 @@ private fun Hero(thumbnail: String?, title: String, subtitle: String?, second: S
             Spacer(Modifier.height(20.dp))
             Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
             subtitle?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (onSubtitle != null) scheme.primary else scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = if (onSubtitle != null) Modifier.clickable(onClick = onSubtitle).padding(vertical = 4.dp) else Modifier,
+                )
             }
             second?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)

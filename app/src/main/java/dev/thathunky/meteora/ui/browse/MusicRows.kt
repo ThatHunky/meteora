@@ -2,6 +2,8 @@ package dev.thathunky.meteora.ui.browse
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -18,6 +20,11 @@ import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Share
@@ -46,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import dev.thathunky.meteora.R
 import dev.thathunky.meteora.ui.components.ArtKind
 import dev.thathunky.meteora.ui.components.ArtworkFrame
+import dev.thathunky.meteora.ui.components.MIconButton
 import dev.thathunky.meteora.ui.components.MRow
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ytm.MusicItem
@@ -89,6 +97,7 @@ fun MusicRow(item: MusicItem, onClick: () -> Unit, onLongClick: () -> Unit, modi
                 Modifier.size(LocalLook.current.rowArt),
             )
         },
+        trailing = { RowMenuButton(onLongClick) },
         modifier = modifier.combinedClickable(
             onClick = onClick,
             onLongClick = {
@@ -97,6 +106,13 @@ fun MusicRow(item: MusicItem, onClick: () -> Unit, onLongClick: () -> Unit, modi
             },
         ),
     )
+}
+
+/** The ⋮ at the end of a row: the same sheet a long press opens. */
+@Composable
+fun RowMenuButton(onClick: () -> Unit) {
+    // Just the dots in Terminal too: "[ more ]" on every row would take the title's room.
+    MIconButton(Icons.Outlined.MoreVert, stringResource(R.string.action_more), onClick, text = "⋮")
 }
 
 /** A carousel card (Home, artist shelves). */
@@ -146,17 +162,22 @@ private fun ItemAction.label(): Pair<Int, ImageVector> = when (this) {
     ItemAction.Download -> R.string.action_download to Icons.Outlined.Download
     ItemAction.RemoveDownload -> R.string.action_remove_download to Icons.Outlined.Delete
     ItemAction.HideArtist -> R.string.filters_hide_artist to Icons.Outlined.Block
+    ItemAction.Save -> R.string.action_save_library to Icons.Outlined.BookmarkBorder
+    ItemAction.Unsave -> R.string.action_unsave_library to Icons.Filled.Bookmark
+    ItemAction.Like -> R.string.action_like to Icons.Outlined.FavoriteBorder
+    ItemAction.Unlike -> R.string.action_unlike to Icons.Filled.Favorite
     ItemAction.NotInterested -> R.string.filters_not_interested to dev.thathunky.meteora.ui.filter.NotInterestedIcon
 }
 
 @Composable
-fun ItemActionsSheet(item: MusicItem, onAction: (ItemAction) -> Unit, onDismiss: () -> Unit) {
+fun ItemActionsSheet(item: MusicItem, marks: ItemMarks, onAction: (ItemAction) -> Unit, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
     // ListItem paints the surface colour by default, which showed as bands across the sheet's own
     // (container) colour, starkest on pure black. Transparent rows take the sheet's colour.
     val rowColors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
         ListItem(
             headlineContent = { Text(item.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             supportingContent = { Text(item.typedSubtitle(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -165,7 +186,7 @@ fun ItemActionsSheet(item: MusicItem, onAction: (ItemAction) -> Unit, onDismiss:
             },
             colors = rowColors,
         )
-        (itemActions(item, dev.thathunky.meteora.ui.downloads.rememberDownloaded(item)) + dev.thathunky.meteora.ui.filter.filterActions(item)).forEach { action ->
+        (itemActions(item, dev.thathunky.meteora.ui.downloads.rememberDownloaded(item), marks) + dev.thathunky.meteora.ui.filter.filterActions(item)).forEach { action ->
             val (label, icon) = action.label()
             ListItem(
                 headlineContent = { Text(stringResource(label)) },
@@ -179,5 +200,6 @@ fun ItemActionsSheet(item: MusicItem, onAction: (ItemAction) -> Unit, onDismiss:
             )
         }
         Spacer(Modifier.height(24.dp))
+        }
     }
 }

@@ -30,7 +30,9 @@ object YtmParser {
         root.findAll("searchSuggestionRenderer").mapNotNull { it["suggestion"].runsText().ifBlank { null } }
 
     /** Home, artist pages, explore: every carousel/list shelf with its title. */
-    fun shelves(root: JsonElement): List<Shelf> = root.findAllOf(SHELF_KEYS).mapNotNull { (_, shelf) ->
+    fun shelves(root: JsonElement): List<Shelf> = shelves(root, SHELF_KEYS)
+
+    private fun shelves(root: JsonElement, keys: List<String>): List<Shelf> = root.findAllOf(keys).mapNotNull { (_, shelf) ->
         val header = shelf["header"]
         val title = (header["musicCarouselShelfBasicHeaderRenderer"] ?: header["musicShelfHeaderRenderer"])["title"].runsText()
             .ifBlank { shelf["title"].runsText() }
@@ -39,9 +41,11 @@ object YtmParser {
                 ?: c["musicResponsiveListItemRenderer"]?.let { responsiveItem(it as JsonObject) }
         }
         val more = header["musicCarouselShelfBasicHeaderRenderer"]["moreContentButton"]
-            ?.findAll("browseEndpoint")?.firstOrNull()?.str("browseId")
-            ?: shelf["bottomEndpoint"]["browseEndpoint"].str("browseId")
-        if (items.isEmpty()) null else Shelf(title, items, more)
+            ?.findAll("browseEndpoint")?.firstOrNull()
+            ?: shelf["bottomEndpoint"]["browseEndpoint"]
+        // "UC…" leads back to the channel with a tab chosen, which answers with an empty page.
+        val link = more.str("browseId")?.takeIf { !it.startsWith("UC") }?.let { MoreLink(it, more.str("params")) }
+        if (items.isEmpty()) null else Shelf(title, items, link)
     }
 
     /** Album or playlist page. */
@@ -67,7 +71,38 @@ object YtmParser {
             playlistId = playlistId,
             tracks = tracks,
             next = shelf?.let(::nextPage),
+            saved = outer?.let(::saved),
+            artists = albumArtists,
+            description = (outer?.findAll("musicDescriptionShelfRenderer")?.firstOrNull()["description"] ?: header["description"]).runsText().ifBlank { null },
+            shelves = shelves(root, listOf("musicCarouselShelfRenderer")),
         )
+    }
+
+    /** The library toggle of an album or playlist, on its page or in its card's menu: the default icon is the state now. */
+    private fun saved(o: JsonObject): Boolean? = o.findAllOf(listOf("toggleButtonRenderer", "toggleMenuServiceItemRenderer")).firstNotNullOfOrNull { (_, t) ->
+        when (t["defaultIcon"].str("iconType")) {
+            "BOOKMARK_BORDER" -> t.str("isToggled") == "true"
+            "BOOKMARK" -> t.str("isToggled") != "true"
+            else -> null
+        }
+    }
+
+    private fun libraryToggle(r: JsonObject): LibraryToggle? = r["menu"]?.findAll("toggleMenuServiceItemRenderer")?.firstNotNullOfOrNull { t ->
+        val saved = when (t["defaultIcon"].str("iconType")) {
+            "BOOKMARK_BORDER" -> false
+            "BOOKMARK" -> true
+            else -> return@firstNotNullOfOrNull null
+        }
+        val now = t["defaultServiceEndpoint"]["feedbackEndpoint"].str("feedbackToken")?.ifBlank { null } ?: return@firstNotNullOfOrNull null
+        val then = t["toggledServiceEndpoint"]["feedbackEndpoint"].str("feedbackToken")?.ifBlank { null } ?: return@firstNotNullOfOrNull null
+        LibraryToggle(saved, addToken = if (saved) then else now, removeToken = if (saved) now else then)
+    }
+
+    /** Every item of a page that is one list or grid ("More", the library), with its next page. */
+    fun items(root: JsonElement): Pair<List<MusicItem>, PageToken?> {
+        val items = root.findAllOf(listOf("musicTwoRowItemRenderer", "musicResponsiveListItemRenderer"))
+            .mapNotNull { (kind, r) -> if (kind == "musicTwoRowItemRenderer") twoRowItem(r) else responsiveItem(r) }
+        return items to root.findAllOf(ITEM_LIST_KEYS).firstNotNullOfOrNull { (_, list) -> nextPage(list) }
     }
 
     /** The answer to a playlist's [PageToken]: more rows and maybe another token. */
@@ -96,13 +131,20 @@ object YtmParser {
     fun artist(root: JsonElement): ArtistPage {
         val header = root.findAllOf(HEADER_KEYS).firstOrNull()?.second
         val watchPlaylists = header?.findAll("watchPlaylistEndpoint").orEmpty().mapNotNull { it.str("playlistId") }
+        fun button(name: String) = header[name]?.findAll("watchEndpoint")?.firstNotNullOfOrNull { it.str("playlistId") }
+        val subscribe = header?.findAll("subscribeButtonRenderer")?.firstOrNull()
         return ArtistPage(
             name = header["title"].runsText(),
             thumbnail = header?.let(::bestThumbnail),
             description = header["description"].runsText().ifBlank { null },
             shelves = shelves(root),
-            radioPlaylistId = watchPlaylists.firstOrNull { it.startsWith("RD") },
-            shufflePlaylistId = watchPlaylists.firstOrNull { !it.startsWith("RD") },
+            // The header's buttons are watchEndpoints; watchPlaylistEndpoints were an older form.
+            radioPlaylistId = button("startRadioButton") ?: watchPlaylists.firstOrNull { it.startsWith("RD") },
+            shufflePlaylistId = button("playButton") ?: watchPlaylists.firstOrNull { !it.startsWith("RD") },
+            subscription = subscribe.str("channelId")?.let {
+                Subscription(it, subscribe.str("subscribed") == "true", subscribe["subscriberCountText"].runsText().ifBlank { null })
+            },
+            audience = header["monthlyListenerCount"].runsText().ifBlank { null },
         )
     }
 
@@ -229,6 +271,8 @@ object YtmParser {
                 duration = duration,
                 thumbnail = thumb,
                 isVideo = videoType != null && videoType != "MUSIC_VIDEO_TYPE_ATV",
+                liked = r["menu"]?.findAll("likeButtonRenderer")?.firstOrNull().str("likeStatus")?.let { it == "LIKE" },
+                library = libraryToggle(r),
             )
         }
         return browse?.let { browseItem(it, title, cleanSubtitle(subtitle), thumb, r) }
@@ -299,14 +343,17 @@ object YtmParser {
     private fun browseItem(browse: JsonElement, title: String, subtitle: String, thumb: String?, ctx: JsonObject): MusicItem? {
         val id = browse.str("browseId") ?: return null
         return when (browse.pageTypeOfEndpoint()) {
-            PT_ALBUM, PT_AUDIOBOOK -> MusicItem.Album(id, title, subtitle, thumb, ctx.findAll("watchPlaylistEndpoint").firstOrNull()?.str("playlistId"), linkedArtists(ctx))
-            PT_ARTIST, PT_LIBRARY_ARTIST, PT_USER_CHANNEL -> MusicItem.Artist(id, title, subtitle, thumb)
-            PT_PLAYLIST, PT_PODCAST -> MusicItem.Playlist(id, title, subtitle, thumb, id.removePrefix("VL"))
-            else -> if (id.startsWith("VL")) MusicItem.Playlist(id, title, subtitle, thumb, id.removePrefix("VL")) else null
+            PT_ALBUM, PT_AUDIOBOOK -> MusicItem.Album(id, title, subtitle, thumb, ctx.findAll("watchPlaylistEndpoint").firstOrNull()?.str("playlistId"), linkedArtists(ctx), saved = ctx["menu"].asObject()?.let(::saved))
+            // "MPLA" + channel is the artist cut down to what is in the library; the plain id is the whole page.
+            PT_ARTIST, PT_LIBRARY_ARTIST, PT_USER_CHANNEL -> MusicItem.Artist(id.removePrefix("MPLA"), title, subtitle, thumb)
+            PT_PLAYLIST, PT_PODCAST -> MusicItem.Playlist(id, title, subtitle, thumb, id.removePrefix("VL"), saved = ctx["menu"].asObject()?.let(::saved))
+            else -> if (id.startsWith("VL")) MusicItem.Playlist(id, title, subtitle, thumb, id.removePrefix("VL"), saved = ctx["menu"].asObject()?.let(::saved)) else null
         }
     }
 
     // ---- helpers ----
+
+    private fun JsonElement?.asObject(): JsonObject? = this as? JsonObject
 
     private fun artistRefs(runs: List<JsonObject>, guessFrom: List<JsonObject> = runs): List<ArtistRef> {
         val linked = runs.filter { it.pageType() == PT_ARTIST || it.pageType() == PT_USER_CHANNEL }
@@ -387,10 +434,11 @@ object YtmParser {
         this["browseEndpointContextSupportedConfigs"]["browseEndpointContextMusicConfig"].str("pageType")
 
     private val SHELF_KEYS = listOf("musicCarouselShelfRenderer", "musicShelfRenderer", "musicPlaylistShelfRenderer")
+    private val ITEM_LIST_KEYS = listOf("gridRenderer", "gridContinuation", "musicShelfRenderer", "musicShelfContinuation", "appendContinuationItemsAction")
     private val TRACK_PAGE_KEYS = listOf("appendContinuationItemsAction", "musicPlaylistShelfContinuation")
     private val HEADER_KEYS = listOf(
         "musicResponsiveHeaderRenderer", "musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer",
-        "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer",
+        "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer", "musicHeaderRenderer",
     )
     private val DURATION = Regex("^\\d{1,2}(:\\d{2}){1,2}$")
     private val TYPE_LABELS = setOf("Song", "Video", "Album", "Single", "EP", "Artist", "Playlist", "Episode", "Podcast", "Profile")

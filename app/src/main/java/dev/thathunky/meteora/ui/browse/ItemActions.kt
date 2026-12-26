@@ -1,5 +1,6 @@
 package dev.thathunky.meteora.ui.browse
 
+import dev.thathunky.meteora.data.LibraryActions
 import dev.thathunky.meteora.ytm.MusicItem
 
 sealed interface ItemAction {
@@ -15,22 +16,52 @@ sealed interface ItemAction {
     data object RemoveDownload : ItemAction
     data object HideArtist : ItemAction
     data object NotInterested : ItemAction
+    data object Save : ItemAction
+    data object Unsave : ItemAction
+    data object Like : ItemAction
+    data object Unlike : ItemAction
 }
 
-/** What the long-press sheet offers for [item], in the official app's order. [downloaded]: it is in the downloads. */
-fun itemActions(item: MusicItem, downloaded: Boolean = false): List<ItemAction> = when (item) {
+/** The account's side of an item; null where YouTube did not say, and then nothing is offered. */
+data class ItemMarks(val saved: Boolean? = null, val liked: Boolean? = null)
+
+/** What the item said when it loaded, with [changed] here since (`LibraryActions.changed`) on top. */
+fun marksOf(item: MusicItem, changed: Map<String, Boolean>): ItemMarks {
+    fun Boolean?.now(key: String?) = this?.let { changed[key] ?: it }
+    return when (item) {
+        is MusicItem.Song -> ItemMarks(item.library?.saved.now(LibraryActions.songKey(item.videoId)), item.liked.now(LibraryActions.likeKey(item.videoId)))
+        is MusicItem.Album -> ItemMarks(item.saved.now(item.playlistId?.let(LibraryActions::savedKey)))
+        is MusicItem.Playlist -> ItemMarks(item.saved.now(LibraryActions.savedKey(item.playlistId)))
+        is MusicItem.Artist -> ItemMarks()
+    }
+}
+
+private fun MutableList<ItemAction>.addMarks(m: ItemMarks) {
+    m.liked?.let { add(if (it) ItemAction.Unlike else ItemAction.Like) }
+    m.saved?.let { add(if (it) ItemAction.Unsave else ItemAction.Save) }
+}
+
+/**
+ * The one menu for [item], in the official app's order: the long-press sheet, the ⋮ on its row and
+ * the ⋮ on its page. [downloaded]: it is in the downloads.
+ */
+fun itemActions(item: MusicItem, downloaded: Boolean = false, marks: ItemMarks = ItemMarks()): List<ItemAction> = when (item) {
     is MusicItem.Song -> buildList {
         add(ItemAction.PlayNext)
         add(ItemAction.AddToQueue)
         add(ItemAction.Radio)
+        addMarks(marks)
         add(if (downloaded) ItemAction.RemoveDownload else ItemAction.Download)
         if (item.album?.browseId != null) add(ItemAction.GoToAlbum)
         if (item.artists.any { it.browseId != null }) add(ItemAction.GoToArtist)
         add(ItemAction.Share)
     }
-    is MusicItem.Album, is MusicItem.Playlist -> listOf(
-        ItemAction.Play, ItemAction.Shuffle, ItemAction.PlayNext, ItemAction.AddToQueue, ItemAction.Radio,
-        if (downloaded) ItemAction.RemoveDownload else ItemAction.Download, ItemAction.Share,
-    )
+    is MusicItem.Album, is MusicItem.Playlist -> buildList {
+        addAll(listOf(ItemAction.Play, ItemAction.Shuffle, ItemAction.PlayNext, ItemAction.AddToQueue, ItemAction.Radio))
+        addMarks(marks)
+        add(if (downloaded) ItemAction.RemoveDownload else ItemAction.Download)
+        if ((item as? MusicItem.Album)?.artists.orEmpty().any { it.browseId != null }) add(ItemAction.GoToArtist)
+        add(ItemAction.Share)
+    }
     is MusicItem.Artist -> listOf(ItemAction.Shuffle, ItemAction.Radio, ItemAction.Share)
 }

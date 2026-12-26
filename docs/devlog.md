@@ -711,3 +711,15 @@ Plan and probe results: [bugfix-plan.md](bugfix-plan.md).
 - **Side effect:** switching to the phone after the PC's connection was lost now brings the queue over paused, since the PC counts as paused.
 - **Checked:** 345 unit tests pass (16 new). The app's own client, run once from the PC against YouTube, read a 104-track playlist whole, in the page and in the queue, got a shuffled order from across it, and named the artist on a 24-track album.
 - **Not checked:** anything on a phone, since no APK can be built here yet. Signed-in lists (Liked songs, owned playlists, the library grid) are built from the known shapes and hand-made fixtures, not from a real answer.
+
+### Parity: page controls and saving (2026-12-26)
+
+Plan: [page-controls-plan.md](page-controls-plan.md).
+
+- **Artist Shuffle and Radio were missing**, in the page and in the menu: YouTube moved them to another kind of endpoint and the parser found neither. Fixed.
+- **Pages:** Save on albums and playlists; an album's artist is a link, with its description and the shelf below; find and sort in playlists; on artists Play all, Subscribe with the count, the audience, the description, and More on the shelves that have it (all albums, singles, songs, videos).
+- **One menu** for a long press, a ⋮ on every row and a ⋮ on the page, now with Save to library and Like. Share moved from the button row into it.
+- **Library:** Songs, Albums, Artists and Subscriptions next to Liked songs, Playlists and Downloads.
+- A change shows at once and goes back with a message if YouTube refuses; signed out nothing is sent.
+- **Checked:** unit tests; and once live, signed out: artist Shuffle and Radio return queues, and More returns 150 songs, 15 albums, 29 singles and 87 videos.
+- **Not checked:** every call that changes the account, the four Library lists, the signed-in row toggles (all from memory, see the plan), and how any of it looks on a phone.
