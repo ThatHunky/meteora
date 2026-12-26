@@ -110,5 +110,7 @@ When a queue that came from an album or playlist runs out, the official client c
 
 ## P2 and P3 (outline)
 
+> Replaced by [full-parity-plan.md](full-parity-plan.md) (2026‑12‑26).
+
 - **P2, library and playlists:** save and remove (albums, playlists, songs), subscribe to artists, "Save to playlist" with a playlist picker, create / rename / reorder / delete playlists, and Albums, Artists and History tabs in the Library. All need signed‑in InnerTube calls that are not yet in `api-notes.md`; start with a probe, as for likes.
 - **P3, the rest of Now Playing and browsing:** lyrics and related tabs (the `next` response links to both), sleep timer, Home's mood chips and paging, an Explore tab, song credits.

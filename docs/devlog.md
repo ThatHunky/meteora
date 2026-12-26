@@ -689,3 +689,12 @@ The owner: "release alpha 3 so I can test the updater". `0.1.0-alpha.3`, `versio
 - **On the OP7T (release-signed alpha 2 build):** Settings → About → Check for updates found "Version 0.1.0 alpha 3 is available, Download: 27 MB". Download and install fetched it and passed the checks (size, checksum, package, version code, signing certificate): "ready to install". Install opened Android's dialog saying the phone does not allow installs from this source yet, with a Settings button.
 - **Stopped there:** allowing a source is a security setting and is the owner's to switch. So the install itself, the app coming back as alpha 3, and the cleanup of the downloaded file are unchecked.
 - **Seen on the way:** "Download and install" stops at "ready to install" with an Install button and needs a second tap. Not looked into: it may be that the first attempt went to the same dialog. Home showed no update card, as expected: the daily check had run an hour before the release.
+
+## Review, and a plan for full parity (2026-12-26)
+
+The owner asked for a thorough review, an analysis of a second PC player (th-ch "YouTube Music" / pear-desktop 3.12.1), and a plan for 1:1 functional parity with the official app. No app code changed.
+
+- **Plan:** [full-parity-plan.md](full-parity-plan.md). The official app 9.51.51 was opened on the OP7T and its album, playlist, artist, song, library and settings controls were read; YouTube's web API was asked anonymously which pages answer. The plan marks what was seen, probed, or only remembered.
+- **Found in the code, not fixed:** playlists, Liked songs and downloads of them stop at the first page (100 tracks in the one list probed); album tracks get their play count as the artist (checked against `fixtures/ytm/album.json`); the PC's "playing" state is never cleared when the connection drops; Play next with an empty collection on an empty phone queue passes an invalid range and throws; the "Remove download" dialog in Now Playing acts on whatever song is current when Delete is tapped; a search replaced while loading shows "failed" for a moment. None was reproduced on a phone.
+- **Checked:** 329 Kotlin unit tests and all Rust tests pass on the PC.
+- **Not checked:** the APK does not build on this PC now, because NDK 30.0.16248370 and the Rust target `aarch64-linux-android` are not installed. pear-desktop's API was read from its code only; its port refused connections.
