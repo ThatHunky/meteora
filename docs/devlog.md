@@ -929,3 +929,9 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **Checked:** 441 app tests, the Rust tests, 11 receiver tests. On the OP7T: Home, Library and the Downloads shortcut open; a song played, downloaded, played from its file, and was deleted again; after its queue ended, a plain "play" started it over.
 - **Not checked on a phone:** everything that needs a PC, a widget, a second account or being signed out. That is most of the list: those fixes rest on the code and the tests. The VPS still runs the older receiver.
 - **Seen once, not explained:** a song's menu, scrolled fully open, ignored taps until it was closed. Three later tries worked, and its code did not change here.
+
+### Alpha 5 published (2026-12-27)
+
+- **`v0.1.0-alpha.5`**, code 5: the PC guide, the Precise Volume switch and the review's fixes. Its name map is kept in `mappings/5.zip` on the PC only (git-ignored).
+- **Checked:** 441 tests; the file downloaded from GitHub has the checksum of the built one. That build on the OP7T opens, loads Home and Library and plays, and its own update check finds alpha 5 as the latest.
+- **Not checked:** an update from the published alpha 4 through the app, and the PC, widget and signed-out fixes on a phone (the release notes say so).
