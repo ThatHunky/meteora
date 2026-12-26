@@ -864,3 +864,9 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 
 - The owner wanted something more like a player, closer to YouTube Music. The falling meteor is gone. The mark is now a white play triangle in a white ring, on orange, pink and violet.
 - **Checked:** the icon on the OP7T's App info page. Not checked on a phone: the themed version and other launcher shapes.
+
+### The icon, third time: flat (2026-12-26)
+
+- The owner found the gradient version too colourful and sloppy, and preferred the sketch with sound waves beside the play button.
+- **Now:** a play button with one wave on each side. Three flat colours: off-white, black and one orange-red. The waves share the button's centre, and the gap is as wide as the wave. A second pair of waves was tried and blurred at small sizes.
+- **Checked:** the icon on the OP7T's App info page. Not checked on a phone: the themed version and other launcher shapes.
