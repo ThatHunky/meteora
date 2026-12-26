@@ -111,11 +111,11 @@ class MeteoraApp : Application(), coil3.SingletonImageLoader.Factory {
                 CoroutineScope(Dispatchers.IO).launch { deps.premium().probe() }
             }
         }
+        ContextCompat.registerReceiver(this, premium, IntentFilter("dev.thathunky.meteora.PROBE_PREMIUM"), ContextCompat.RECEIVER_EXPORTED)
         // adb shell am broadcast -a dev.thathunky.meteora.CRASH -p dev.thathunky.meteora: a crash, to test its report.
         val crash = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = throw IllegalStateException("SECRET message that must not be reported")
         }
         ContextCompat.registerReceiver(this, crash, IntentFilter("dev.thathunky.meteora.CRASH"), ContextCompat.RECEIVER_EXPORTED)
-        ContextCompat.registerReceiver(this, premium, IntentFilter("dev.thathunky.meteora.PROBE_PREMIUM"), ContextCompat.RECEIVER_EXPORTED)
     }
 }

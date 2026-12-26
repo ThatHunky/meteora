@@ -32,7 +32,8 @@ class LibraryActions @Inject constructor(
     private val auth: YtmAuthProvider,
     @AppScope private val scope: CoroutineScope,
 ) {
-    enum class Failure { SignedOut, Refused }
+    /** [Unread]: a page that was needed first could not be read, so nothing was asked of YouTube. */
+    enum class Failure { SignedOut, Refused, Unread }
 
     private val _changed = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val changed: StateFlow<Map<String, Boolean>> = _changed.asStateFlow()
@@ -52,6 +53,11 @@ class LibraryActions @Inject constructor(
     /** Another change of the account that YouTube refused: the same message. */
     fun fail() {
         _failed.tryEmit(Failure.Refused)
+    }
+
+    /** Nothing was done: what had to be read first did not come. */
+    fun unread() {
+        _failed.tryEmit(Failure.Unread)
     }
 
     /** Another account or channel is acted as: what was changed for the last one says nothing about it. */

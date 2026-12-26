@@ -195,6 +195,17 @@ class DownloadIndexTest {
         assertNull(index.get("x"))
     }
 
+    @Test fun `asking for a song again while it finishes keeps its file`() {
+        repeat(200) {
+            val index = DownloadIndex(MemoryDownloadStore())
+            index.put(e("x", DownloadState.Downloading, 0))
+            val done = Thread { index.update("x") { it.copy(state = DownloadState.Done, uri = "content://x") } }
+            val again = Thread { index.ask(e("x", DownloadState.Queued, 1), fromAlbum = false) }
+            listOf(done, again).onEach(Thread::start).forEach(Thread::join)
+            assertEquals("content://x", index.get("x")?.uri)
+        }
+    }
+
     @Test fun `two downloads reporting progress at once lose nothing`() {
         val index = DownloadIndex(MemoryDownloadStore())
         val threads = (0 until 8).map { t ->

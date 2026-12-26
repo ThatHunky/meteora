@@ -138,6 +138,8 @@ class PairingViewModel @Inject constructor(
                                 return@launch
                             }
                         }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         _step.value = PairingStep.Failed(name, PairingStep.Reason.Unreachable)
                         return@launch
@@ -161,6 +163,8 @@ class PairingViewModel @Inject constructor(
                             return@launch
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     _step.value = PairingStep.Failed(name, PairingStep.Reason.Other)
                     return@launch

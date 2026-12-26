@@ -55,7 +55,14 @@ object AppModule {
             .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
             .readTimeout(15, TimeUnit.SECONDS)
             .build()
-        return YtmClient(HttpClient(OkHttp.create { preconfigured = https }) { expectSuccess = false }, auth)
+        return YtmClient(
+            HttpClient(OkHttp.create { preconfigured = https }) {
+                expectSuccess = false
+                // A redirect would carry the hand-set Cookie header to wherever it points.
+                followRedirects = false
+            },
+            auth,
+        )
     }
 
     @Provides @Singleton

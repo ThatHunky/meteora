@@ -48,7 +48,9 @@ class MusicUploader @Inject constructor(
     enum class Reason { SignedOut, Format, TooBig, Refused }
 
     private val http = okHttp.newBuilder().connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
-        .readTimeout(2, TimeUnit.MINUTES).writeTimeout(1, TimeUnit.MINUTES).build()
+        .readTimeout(2, TimeUnit.MINUTES).writeTimeout(1, TimeUnit.MINUTES)
+        // A redirect would carry the hand-set Cookie header to wherever it points.
+        .followRedirects(false).followSslRedirects(false).build()
 
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()

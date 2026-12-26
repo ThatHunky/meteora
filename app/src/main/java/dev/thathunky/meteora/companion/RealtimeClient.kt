@@ -82,6 +82,11 @@ class RealtimeClient(private val okHttp: OkHttpClient) {
             .flowOn(Dispatchers.Default)
     }
 
+    companion object {
+        /** [RealtimeEvent.Disconnected.reason] when the server ended it: the one case socket.io does not come back from. */
+        const val SERVER_ENDED = "io server disconnect"
+    }
+
     private sealed interface RawEvent {
         data object Connected : RawEvent
         data class Disconnected(val reason: String) : RawEvent

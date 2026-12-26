@@ -8,7 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.thathunky.meteora.data.PcKind
 import java.net.Inet4Address
 import java.net.InetAddress
-import java.util.concurrent.Executors
+import java.util.concurrent.Executor
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.channels.awaitClose
@@ -30,15 +30,47 @@ class CompanionDiscovery @Inject constructor(@ApplicationContext private val con
     /** Emits the full current set of PCs whenever it changes. Browses while collected. */
     fun discover(): Flow<List<DiscoveredPc>> = callbackFlow {
         val found = LinkedHashMap<String, DiscoveredPc>()
-        val executor = Executors.newSingleThreadExecutor()
+        // On the system's own thread: an executor shut down on close would refuse the last callback,
+        // the one that confirms the unregistering, and that throws.
+        val executor = Executor { it.run() }
         val infoCallbacks = mutableMapOf<String, NsdManager.ServiceInfoCallback>()
-        fun publish() { trySend(found.values.toList()) }
+        // Android 12 and 13 resolve one service at a time and refuse a second meanwhile.
+        val toResolve = ArrayDeque<NsdServiceInfo>()
+        var resolving = false
+        fun publish() { trySend(synchronized(found) { found.values.toList() }) }
 
         fun onResolved(info: NsdServiceInfo, addrs: List<InetAddress>) {
             val v4 = addrs.filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }.distinct()
             if (v4.isEmpty()) return
             synchronized(found) { found[info.serviceName] = DiscoveredPc(info.serviceName, v4, info.port) }
             publish()
+        }
+
+        fun resolveNext() {
+            val info = synchronized(toResolve) {
+                if (resolving) return
+                (toResolve.removeFirstOrNull() ?: return).also { resolving = true }
+            }
+            fun done() {
+                synchronized(toResolve) { resolving = false }
+                resolveNext()
+            }
+            @Suppress("DEPRECATION")
+            runCatching {
+                nsd.resolveService(info, object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(i: NsdServiceInfo, errorCode: Int) = done()
+                    override fun onServiceResolved(i: NsdServiceInfo) {
+                        onResolved(i, listOfNotNull(i.host))
+                        done()
+                    }
+                })
+            }.onFailure { done() }
+        }
+
+        fun forgetCallback(name: String) {
+            if (Build.VERSION.SDK_INT < 34) return
+            val cb = synchronized(infoCallbacks) { infoCallbacks.remove(name) } ?: return
+            runCatching { nsd.unregisterServiceInfoCallback(cb) }
         }
 
         val listener = object : NsdManager.DiscoveryListener {
@@ -58,21 +90,17 @@ class CompanionDiscovery @Inject constructor(@ApplicationContext private val con
                         }
                         override fun onServiceInfoCallbackUnregistered() = Unit
                     }
+                    forgetCallback(info.serviceName)
                     synchronized(infoCallbacks) { infoCallbacks[info.serviceName] = cb }
                     runCatching { nsd.registerServiceInfoCallback(info, executor, cb) }
                 } else {
-                    @Suppress("DEPRECATION")
-                    nsd.resolveService(info, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(i: NsdServiceInfo, errorCode: Int) = Unit
-                        override fun onServiceResolved(i: NsdServiceInfo) {
-                            @Suppress("DEPRECATION")
-                            onResolved(i, listOfNotNull(i.host))
-                        }
-                    })
+                    synchronized(toResolve) { toResolve.addLast(info) }
+                    resolveNext()
                 }
             }
 
             override fun onServiceLost(info: NsdServiceInfo) {
+                forgetCallback(info.serviceName)
                 synchronized(found) { found.remove(info.serviceName) }
                 publish()
             }
@@ -82,10 +110,8 @@ class CompanionDiscovery @Inject constructor(@ApplicationContext private val con
         nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         awaitClose {
             runCatching { nsd.stopServiceDiscovery(listener) }
-            if (Build.VERSION.SDK_INT >= 34) {
-                synchronized(infoCallbacks) { infoCallbacks.values.forEach { runCatching { nsd.unregisterServiceInfoCallback(it) } } }
-            }
-            executor.shutdown()
+            synchronized(toResolve) { toResolve.clear() }
+            synchronized(infoCallbacks) { infoCallbacks.keys.toList() }.forEach(::forgetCallback)
         }
     }
 

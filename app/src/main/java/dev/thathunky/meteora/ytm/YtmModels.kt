@@ -257,8 +257,10 @@ data class Subscription(val channelId: String, val subscribed: Boolean, val coun
     }
 }
 
-/** A watch queue from the `next` endpoint; [startIndex] is the item the player starts on. */
-/** [likes]: video id → like status, for the tracks the response says it for (signed in only). */
+/**
+ * A watch queue from the `next` endpoint; [startIndex] is the item the player starts on.
+ * [likes]: video id → like status, for the tracks the response says it for (signed in only).
+ */
 data class WatchQueue(
     val songs: List<MusicItem.Song>,
     val startIndex: Int,

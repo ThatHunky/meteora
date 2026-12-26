@@ -206,7 +206,7 @@ class MusicActions @Inject constructor(
     }
 
     private fun withArtistPage(artist: MusicItem.Artist, block: (ArtistPage) -> Unit) {
-        scope.launch { runCatching { ytm.artist(artist.browseId) }.getOrNull()?.let(block) }
+        scope.launch { runCatching { ytm.artist(artist.browseId) }.getOrNull()?.let(block) ?: library.unread() }
     }
 
     private fun enqueue(item: MusicItem, next: Boolean) {
@@ -231,7 +231,7 @@ class MusicActions @Inject constructor(
 
     private fun withAlbumPlaylist(album: MusicItem.Album, block: (String) -> Unit) {
         album.playlistId?.let { return block(it) }
-        scope.launch { runCatching { ytm.album(album.browseId).playlistId }.getOrNull()?.let(block) }
+        scope.launch { runCatching { ytm.album(album.browseId).playlistId }.getOrNull()?.let(block) ?: library.unread() }
     }
 }
 

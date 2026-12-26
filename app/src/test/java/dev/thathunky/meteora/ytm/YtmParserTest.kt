@@ -66,4 +66,13 @@ class YtmParserTest {
         assertEquals(true, isVideo("MUSIC_VIDEO_TYPE_UGC"))
         assertEquals(false, isVideo(null))
     }
+
+    /** The app asks YouTube for Ukrainian too: its word for "song" is no artist. */
+    @Test fun ukrainianTypeLabel() {
+        val card = Json.parseToJsonElement(
+            """{"title":{"runs":[{"text":"T"}]},"subtitle":{"runs":[{"text":"Пісня"},{"text":" • "},{"text":"Band"}]},
+            "navigationEndpoint":{"watchEndpoint":{"videoId":"aaaaaaaaaaa"}}}""",
+        ) as kotlinx.serialization.json.JsonObject
+        assertEquals(listOf("Band"), (YtmParser.twoRowItem(card) as MusicItem.Song).artists.map { it.name })
+    }
 }

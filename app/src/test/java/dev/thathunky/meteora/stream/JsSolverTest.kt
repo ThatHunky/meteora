@@ -96,6 +96,9 @@ class JsSolverTest {
         assertTrue("secretS" !in top && "stack" !in top)
         val inner = fails(raw("""{"stored":true,"out":{"type":"result","responses":[{"type":"error","error":"bad secretN"},{"type":"result","data":{}}]}}"""))
         assertTrue("secretN" !in inner)
+        // A value that lies across the cut is taken out whole.
+        val long = fails(raw("""{"stored":false,"out":{"type":"error","error":"${"x".repeat(196)}secretS"}}"""))
+        assertTrue("sec" !in long)
         fails(raw("""{"stored":true,"out":{"type":"result","responses":[{"type":"result","data":{}},{"type":"result","data":{"secretN":"x"}}]}}"""))
         fails("null")
         fails(raw("not json"))

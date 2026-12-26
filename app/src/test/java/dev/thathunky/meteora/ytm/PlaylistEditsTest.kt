@@ -53,6 +53,11 @@ class PlaylistEditsTest {
         assertTrue(was.edited(edits).has(edits))
         assertFalse(was.edited(edits.drop(1)).has(edits))
         assertFalse(was.edited(edits.dropLast(1)).has(edits))
+        val words = listOf(PlaylistEdit.Description("Words"))
+        assertFalse(was.has(words))
+        assertTrue(was.edited(words).has(words))
+        // An emptied description comes back as none.
+        assertTrue(was.copy(description = null).has(listOf(PlaylistEdit.Description(""))))
     }
 
     @Test fun `own playlist, privacy and row ids are read`() {

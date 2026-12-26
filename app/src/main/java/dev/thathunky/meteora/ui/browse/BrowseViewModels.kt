@@ -8,6 +8,7 @@ import dev.thathunky.meteora.ytm.ArtistPage
 import dev.thathunky.meteora.ytm.CollectionPage
 import dev.thathunky.meteora.ytm.MusicItem
 import dev.thathunky.meteora.ytm.SearchResults
+import dev.thathunky.meteora.ytm.YtmAuthStore
 import dev.thathunky.meteora.ytm.YtmClient
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
@@ -26,6 +27,7 @@ import dev.thathunky.meteora.ytm.edited
 import dev.thathunky.meteora.ytm.has
 import kotlinx.coroutines.delay
 import dev.thathunky.meteora.ytm.MoreLink
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -288,16 +290,36 @@ class ShelfViewModel @Inject constructor(private val ytm: YtmClient) : ViewModel
 
 /** Library → Songs, Albums, Artists, Subscriptions: each read when first opened. */
 @HiltViewModel
-class LibrarySectionsViewModel @Inject constructor(private val ytm: YtmClient, private val library: LibraryActions) : ViewModel() {
+class LibrarySectionsViewModel @Inject constructor(
+    private val ytm: YtmClient,
+    private val library: LibraryActions,
+    auth: YtmAuthStore,
+) : ViewModel() {
     private val _lists = MutableStateFlow<Map<YtmClient.LibrarySection, Load<List<MusicItem>>>>(emptyMap())
     val lists: StateFlow<Map<YtmClient.LibrarySection, Load<List<MusicItem>>>> = _lists.asStateFlow()
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
     private val readAt = HashMap<YtmClient.LibrarySection, Pair<Long, Int>>()
     private var job: Job? = null
+    /** The section on screen, or the last one that was. */
+    private var shown: YtmClient.LibrarySection? = null
+
+    init {
+        // Another account or channel: the lists are the last one's, and must not stay even if the new ones cannot be read.
+        viewModelScope.launch {
+            auth.session.distinctUntilChanged().drop(1).collect {
+                job?.cancel()
+                _refreshing.value = false
+                _lists.value = emptyMap()
+                readAt.clear()
+                shown?.let(::load)
+            }
+        }
+    }
 
     /** On opening [s]: read it if it is new, older than half a minute, or something was saved here since. */
     fun open(s: YtmClient.LibrarySection) {
+        shown = s
         val (at, version) = readAt[s] ?: return load(s)
         if (_lists.value[s] !is Load.Ready || version != library.version || SystemClock.elapsedRealtime() - at > OLD_MS) load(s)
     }

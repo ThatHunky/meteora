@@ -1,6 +1,7 @@
 package dev.thathunky.meteora.share
 
 import dev.thathunky.meteora.ytm.MusicItem
+import dev.thathunky.meteora.ytm.TypeLabels
 import java.net.URI
 
 /** What a shared YouTube / YouTube Music link points at. */
@@ -71,9 +72,8 @@ fun shareTitle(title: String, artist: String?): String =
 fun MusicItem.shareTitle(): String = when (this) {
     is MusicItem.Song -> shareTitle(title, artists.joinToString(", ") { it.name })
     // An album's subtitle is "Album • Artist • 2001", or without the type label in search results.
-    is MusicItem.Album -> shareTitle(title, subtitle.split("•").map { it.trim() }.firstOrNull { it.isNotEmpty() && it !in ALBUM_LABELS && !YEAR.matches(it) })
+    is MusicItem.Album -> shareTitle(title, subtitle.split("•").map { it.trim() }.firstOrNull { it.isNotEmpty() && it !in TypeLabels && !YEAR.matches(it) })
     is MusicItem.Playlist, is MusicItem.Artist -> title
 }
 
 private val YEAR = Regex("^\\d{4}$")
-private val ALBUM_LABELS = setOf("Album", "Single", "EP", "Альбом", "Сингл")

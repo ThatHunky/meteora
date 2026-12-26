@@ -859,7 +859,8 @@ private fun SeekBar(s: PlaybackState, vm: PlayerViewModel) {
     val live = rememberLiveProgress(s)
     val override by vm.seekOverride.collectAsStateWithLifecycle()
     LaunchedEffect(s.progressSec) { vm.onPositionReport(s.progressSec) }
-    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    // With the gesture below: a new duration cuts a drag off, and Compose reports neither its end nor a cancel.
+    var dragFraction by remember(duration) { mutableStateOf<Float?>(null) }
     val haptics = LocalHapticFeedback.current
 
     val shown: () -> Float = {

@@ -45,7 +45,11 @@ class PlayerWidget : AppWidgetProvider() {
         hold { SessionControl.send(context, router, command) }
     }
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = hold { show(context, shown(router.state.value)) }
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = hold {
+        // A widget just placed has no cover yet, whatever the others show.
+        coverOn = null
+        show(context, shown(router.state.value))
+    }
 
     private fun hold(block: suspend () -> Unit) {
         val pending = goAsync()
@@ -68,19 +72,28 @@ class PlayerWidget : AppWidgetProvider() {
 
         fun shown(s: PlaybackState?) = Shown(s?.track?.title, s?.track?.artist.orEmpty(), s?.track?.artworkUrl, s?.isPlaying == true)
 
-        /** Without the cover when it does not load in time. */
-        suspend fun show(context: Context, s: Shown, cover: Boolean) {
-            val manager = AppWidgetManager.getInstance(context)
-            val me = ComponentName(context, PlayerWidget::class.java)
-            if (manager.getAppWidgetIds(me).isEmpty()) return
-            manager.updateAppWidget(me, views(context, s, null))
-            if (!cover || s.artwork == null) return
-            withTimeoutOrNull(5_000) { load(context, s.artwork) }?.let { manager.updateAppWidget(me, views(context, s, it)) }
-        }
+        /** The address of the cover the widgets show now. */
+        @Volatile private var coverOn: String? = null
 
+        /** Without the cover when it does not load in time. */
         suspend fun show(context: Context, s: Shown) {
             android.service.quicksettings.TileService.requestListeningState(context, ComponentName(context, PlayTile::class.java))
-            show(context, s, cover = true)
+            val manager = AppWidgetManager.getInstance(context)
+            val me = ComponentName(context, PlayerWidget::class.java)
+            val ids = manager.getAppWidgetIds(me)
+            if (ids.isEmpty()) return
+            if (s.artwork != null && s.artwork == coverOn) {
+                // Partially, so the cover stays: drawn anew it would turn into the placeholder and back at every pause.
+                manager.partiallyUpdateAppWidget(ids, RemoteViews(context.packageName, R.layout.widget_player).apply { words(context, s); toggle(context, s) })
+                return
+            }
+            coverOn = null
+            manager.updateAppWidget(me, views(context, s, null))
+            if (s.artwork == null) return
+            withTimeoutOrNull(5_000) { load(context, s.artwork) }?.let {
+                manager.updateAppWidget(me, views(context, s, it))
+                coverOn = s.artwork
+            }
         }
 
         /** At once, for a service that is going away. */
@@ -96,14 +109,18 @@ class PlayerWidget : AppWidgetProvider() {
                 ?.image?.toBitmap(ART_PX, ART_PX)
 
         private fun views(context: Context, s: Shown, cover: Bitmap?) = RemoteViews(context.packageName, R.layout.widget_player).apply {
-            setTextViewText(R.id.widget_title, s.title ?: context.getString(R.string.widget_nothing))
-            setTextViewText(R.id.widget_artist, s.artist)
-            setViewVisibility(R.id.widget_artist, if (s.artist.isEmpty()) View.GONE else View.VISIBLE)
+            words(context, s)
             if (cover != null) setImageViewBitmap(R.id.widget_cover, cover) else setImageViewResource(R.id.widget_cover, R.drawable.widget_no_cover)
             setOnClickPendingIntent(R.id.widget_root, open(context))
             toggle(context, s)
             setOnClickPendingIntent(R.id.widget_next, press(context, NEXT))
             setOnClickPendingIntent(R.id.widget_previous, press(context, PREVIOUS))
+        }
+
+        private fun RemoteViews.words(context: Context, s: Shown) {
+            setTextViewText(R.id.widget_title, s.title ?: context.getString(R.string.widget_nothing))
+            setTextViewText(R.id.widget_artist, s.artist)
+            setViewVisibility(R.id.widget_artist, if (s.artist.isEmpty()) View.GONE else View.VISIBLE)
         }
 
         private fun RemoteViews.toggle(context: Context, s: Shown) {

@@ -4,6 +4,7 @@ import dev.thathunky.meteora.domain.PlayIntent
 import dev.thathunky.meteora.ytm.ArtistRef
 import dev.thathunky.meteora.ytm.MusicItem
 import dev.thathunky.meteora.ytm.Shelf
+import dev.thathunky.meteora.ytm.TypeLabels
 import dev.thathunky.meteora.ytm.WatchQueue
 import java.text.Normalizer
 import java.util.Locale
@@ -55,19 +56,11 @@ internal fun subtitleParts(subtitle: String): List<String> {
 /** The one pure function that decides. Precedence: [Level] order; inside a level Always show beats Hide. */
 object FilterRules {
 
-    /**
-     * Type labels the parser can take for an artist when the subtitle links none (it only knows
-     * the English ones). Ignored as artist names when they come without a browse id.
-     */
-    private val UI_LABELS = setOf(
-        "song", "video", "album", "single", "ep", "artist", "playlist", "episode", "podcast", "profile",
-        "пісня", "відео", "альбом", "сингл", "міні-альбом", "виконавець", "плейлист", "епізод", "подкаст", "профіль",
-    )
-
     fun decide(s: FilterSettings, subject: Subject, countryOf: (ArtistRef) -> String? = { null }): Decision {
         if (!s.hasRules) return Decision.Show
         val artists = subject.artists.filter { a ->
-            a.name.isNotBlank() && !(a.browseId == null && a.name.trim().lowercase(Locale.ROOT) in UI_LABELS)
+            // A type label taken for an artist (saved by an older version, or a word not known yet) is no name.
+            a.name.isNotBlank() && !(a.browseId == null && a.name in TypeLabels)
         }
         val pieces = listOf(subject.title) + artists.map { it.name }
 

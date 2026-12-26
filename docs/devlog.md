@@ -916,3 +916,16 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **The bug:** the volume did not match the PC. The plugin sets the loudness itself with the wheel, so 39% on the PC showed as 69 here, and "volume up" from there made the music quieter.
 - **Fix:** a switch in Settings → Paired PC for pear-desktop, since its API does not tell whether the plugin is on. A new pairing keeps it. Measurements in `pear-desktop-plan.md`.
 - **Checked:** 439 tests; on the OP7T against a throwaway 3.12.1 with both volume plugins on: after the wheel up and down and the phone's volume keys, both sides had the same number each time. **Not checked:** on the owner's own player; the switch's text in Ukrainian on screen.
+
+### A review of the whole codebase, and its fixes (2026-12-27)
+
+- **All 34 findings are fixed,** before alpha 5 is published. The ones a user could meet:
+  - **PC:** a forgotten PC kept its track and still got commands, and could come back by itself; the player stayed on "Reconnecting" when YTMDesktop ended the connection; a mute key crashed the app; leaving the pairing page could crash it on Android 14 and up; Cancel while pairing showed an error.
+  - **Phone:** play on the widget or tile did nothing after a queue had ended; one song added to an emptied queue brought the old radio back; the seek bar could freeze when a track changed under the finger.
+  - **Downloads:** a stalled cover held up everything behind it; asking for a song just as it finished lost its file.
+  - **Library:** signed out, Downloads and Device files could not be reached; after switching accounts the old lists stayed.
+  - **Ukrainian:** "Пісня" could show as an artist. The labels are in one place now, `ytm/TypeLabels`.
+- **Security:** the account's cookies no longer follow a redirect; report text with terminal control codes is refused.
+- **Checked:** 441 app tests, the Rust tests, 11 receiver tests. On the OP7T: Home, Library and the Downloads shortcut open; a song played, downloaded, played from its file, and was deleted again; after its queue ended, a plain "play" started it over.
+- **Not checked on a phone:** everything that needs a PC, a widget, a second account or being signed out. That is most of the list: those fixes rest on the code and the tests. The VPS still runs the older receiver.
+- **Seen once, not explained:** a song's menu, scrolled fully open, ignored taps until it was closed. Three later tries worked, and its code did not change here.

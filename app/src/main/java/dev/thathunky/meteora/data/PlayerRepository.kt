@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -128,7 +129,8 @@ class PlayerRepository @Inject constructor(
     fun reconnect() {
         scope.launch {
             lock.withLock {
-                session?.cancel()
+                // Waited for, so that nothing the old one still does lands after the new one has begun.
+                session?.cancelAndJoin()
                 session = if (holders > 0) scope.launch { runSession() } else null
             }
         }
@@ -171,6 +173,10 @@ class PlayerRepository @Inject constructor(
         while (true) {
             val pc = store.pc.first()
             if (pc == null) {
+                // Forgotten: nothing of that PC stays, and nothing more is sent to it.
+                throttler.clear()
+                pendingTransient?.cancel()
+                _state.value = null
                 _connection.value = ConnectionState.Unpaired
                 return
             }
@@ -184,14 +190,21 @@ class PlayerRepository @Inject constructor(
                 continue
             }
             backoff = 1_000L
-            if (pc.lastGood != endpoint.host) store.save(pc.copy(lastGood = endpoint.host))
-            current = endpoint to pc.token
+            if (pc.lastGood != endpoint.host) {
+                store.update { if (it.token == pc.token) it.copy(lastGood = endpoint.host) else it }
+            }
+            val mine = endpoint to pc.token
+            pearSession = null
+            current = mine
             val outcome = try {
                 if (pc.kind == PcKind.Pear) followPear(pc, endpoint) else followRealtime(pc, endpoint)
             } finally {
-                pearSession = null
+                // Also when cancelled. A session that began meanwhile keeps its own.
+                if (current === mine) {
+                    current = null
+                    pearSession = null
+                }
             }
-            current = null
             when (outcome) {
                 Outcome.Unauthorized -> {
                     _connection.value = ConnectionState.Unauthorized
@@ -285,7 +298,8 @@ class PlayerRepository @Inject constructor(
                 }
                 is RealtimeEvent.Disconnected -> {
                     _connection.value = ConnectionState.Connecting
-                    true
+                    // socket.io comes back by itself, except when the server ended it: then it is for us to connect anew.
+                    ev.reason != RealtimeClient.SERVER_ENDED
                 }
             }
         }.collect {}
@@ -294,21 +308,27 @@ class PlayerRepository @Inject constructor(
 
     /** The server sends no state on connect; `/state` allows 1 call per 5 s. */
     private fun seed(endpoint: Endpoint, token: String) {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastSeedAt < 5_100) return
-        lastSeedAt = now
-        scope.launch {
+        seedJob?.cancel()
+        seedJob = scope.launch {
+            // Back within the 5 s: ask once they are over. A paused PC sends nothing by itself.
+            delay(lastSeedAt + SEED_GAP_MS - SystemClock.elapsedRealtime())
+            lastSeedAt = SystemClock.elapsedRealtime()
             try {
                 val dto = client.state(endpoint, token)
+                // Forgotten or changed meanwhile.
+                if (current != endpoint to token) return@launch
                 if (_state.value == null || SystemClock.elapsedRealtime() - (_state.value?.reportedAtMs ?: 0) > 1_000) {
                     publish(dto.toDomain(SystemClock.elapsedRealtime()))
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 handleError(e)
             }
         }
     }
 
+    private var seedJob: Job? = null
     private var pendingTransient: Job? = null
 
     /**
@@ -358,6 +378,7 @@ class PlayerRepository @Inject constructor(
         const val TAG = "PlayerRepository"
         const val RELEASE_GRACE_MS = 5_000L
         const val TRANSIENT_HOLD_MS = 400L
+        const val SEED_GAP_MS = 5_100L
         const val PEAR_MAX_SONGS = 100
         const val PEAR_SONGS_BEFORE = 20
     }

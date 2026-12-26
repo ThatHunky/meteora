@@ -368,9 +368,10 @@ return JSON.stringify({pre:pre,out:out});
 
         /** The error's first line, short, with the challenge values taken out: those must never reach a log. */
         private fun clean(error: String?, challenges: List<String>): String {
-            var e = error?.lineSequence()?.firstOrNull().orEmpty().take(200)
+            var e = error?.lineSequence()?.firstOrNull().orEmpty()
+            // Before it is cut: half a value at the end would not be found.
             challenges.forEach { if (it.isNotEmpty()) e = e.replace(it, "…") }
-            return e.ifBlank { "unknown error" }
+            return e.take(200).ifBlank { "unknown error" }
         }
     }
 }

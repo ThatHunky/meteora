@@ -179,6 +179,12 @@ class RemotePlayer(private val repo: PlayerRepository) : SimpleBasePlayer(Looper
         return Futures.immediateVoidFuture()
     }
 
+    /** A mute key or a controller's mute. Media3's own version of this throws. */
+    override fun handleSetDeviceMuted(muted: Boolean, flags: Int): ListenableFuture<*> {
+        repo.send(if (muted) Command.Mute else Command.Unmute)
+        return Futures.immediateVoidFuture()
+    }
+
     companion object {
         const val VOLUME_STEP = 5
         private val DEVICE_INFO = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE)

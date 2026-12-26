@@ -293,14 +293,12 @@ fun LibraryScreen(
     vm: LibraryViewModel = hiltViewModel(),
 ) {
     val signedIn by vm.signedIn.collectAsStateWithLifecycle()
-    if (!signedIn) {
-        Box(Modifier.fillMaxSize().padding(bottom = bottomPadding).padding(24.dp), contentAlignment = Alignment.Center) { SignInPrompt(onSignIn) }
-        return
-    }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    // What is on the phone needs no account.
+    val tab = if (signedIn || chosen == DOWNLOADS_TAB || chosen == DEVICE_TAB) chosen else DOWNLOADS_TAB
     LaunchedEffect(openTab) {
         if (openTab != null) {
-            tab = openTab
+            chosen = openTab
             onTabOpened()
         }
     }
@@ -315,8 +313,9 @@ fun LibraryScreen(
         // Material tab row, which drew the same in every look.
         Row(Modifier.fillMaxWidth().padding(end = look.screenPadding / 2), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f)) { PageTitle(stringResource(R.string.nav_library)) }
-            MIconButton(Icons.Outlined.History, stringResource(R.string.library_history), onClick = onHistory, text = stringResource(R.string.library_history))
+            if (signedIn) MIconButton(Icons.Outlined.History, stringResource(R.string.library_history), onClick = onHistory, text = stringResource(R.string.library_history))
         }
+        if (!signedIn) SignInPrompt(onSignIn)
         // Chips that scroll: seven names do not fit a segmented row. The numbers are saved state, so new ones go last.
         val names = listOf(
             0 to R.string.library_liked,
@@ -327,12 +326,12 @@ fun LibraryScreen(
             6 to R.string.library_subscriptions,
             7 to R.string.library_podcasts,
             8 to R.string.library_uploads,
-            2 to R.string.library_downloads,
+            DOWNLOADS_TAB to R.string.library_downloads,
             DEVICE_TAB to R.string.library_device,
-        )
+        ).filter { signedIn || it.first == DOWNLOADS_TAB || it.first == DEVICE_TAB }
         // A shortcut can choose a chip that is off the row's end.
         val chips = rememberLazyListState()
-        LaunchedEffect(tab) {
+        LaunchedEffect(tab, signedIn) {
             val at = names.indexOfFirst { it.first == tab }
             if (chips.layoutInfo.visibleItemsInfo.none { it.index == at }) chips.animateScrollToItem(at.coerceAtLeast(0))
         }
@@ -341,9 +340,9 @@ fun LibraryScreen(
             contentPadding = PaddingValues(horizontal = look.screenPadding, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(names, key = { it.first }) { (i, name) -> MChip(stringResource(name), selected = tab == i, onClick = { tab = i }) }
+            items(names, key = { it.first }) { (i, name) -> MChip(stringResource(name), selected = tab == i, onClick = { chosen = i }) }
         }
-        if (tab == 2) {
+        if (tab == DOWNLOADS_TAB) {
             dev.thathunky.meteora.ui.downloads.DownloadsTab(bottomPadding)
             return@Column
         }

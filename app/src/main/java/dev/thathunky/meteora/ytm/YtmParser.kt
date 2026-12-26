@@ -409,7 +409,7 @@ object YtmParser {
                 ?: subtitleRuns.map { it.str("text").orEmpty().trim() }.lastOrNull { DURATION.matches(it) }
             if (videoType == VT_EPISODE) {
                 val show = subtitleRuns.firstOrNull { it.pageType() == PT_PODCAST }?.let(::showRef)
-                val date = subtitleRuns.map { it.str("text").orEmpty().trim() }.firstOrNull { it.isNotEmpty() && it != "•" && it !in TYPE_LABELS && it != show?.name }
+                val date = subtitleRuns.map { it.str("text").orEmpty().trim() }.firstOrNull { it.isNotEmpty() && it != "•" && it !in TypeLabels && it != show?.name }
                 return MusicItem.Song(videoId, title, listOfNotNull(show?.copy(browseId = null)), null, duration, thumb, isVideo = true, episode = Episode(show, date))
             }
             return MusicItem.Song(
@@ -440,20 +440,21 @@ object YtmParser {
         val thumb = bestThumbnail(r)
         val nav = r["navigationEndpoint"]
         nav["browseEndpoint"]?.let { return browseItem(it, title, subtitle, thumb, r) }
-        nav["watchEndpoint"]?.let { w ->
-            val videoId = w.str("videoId") ?: return null
-            // Was always "video": every Home card that plays said Video, songs included.
-            val videoType = w.findAll("watchEndpointMusicConfig").firstOrNull()?.str("musicVideoType")
-            return MusicItem.Song(
-                videoId, title, artistRefs(r["subtitle"]["runs"].array()), null, null, thumb,
-                isVideo = videoType != null && videoType != "MUSIC_VIDEO_TYPE_ATV",
-                episode = if (videoType == VT_EPISODE) Episode() else null,
-            )
-        }
+        nav["watchEndpoint"]?.let { return watchItem(it, title, r, thumb) }
         nav["watchPlaylistEndpoint"].str("playlistId")?.let { pid ->
             return MusicItem.Playlist("VL$pid", title, subtitle, thumb, pid)
         }
         return null
+    }
+
+    /** A card that plays: a song, a video or an episode, as its watch endpoint says. */
+    private fun watchItem(watch: JsonElement, title: String, r: JsonObject, thumb: String?): MusicItem.Song? {
+        val videoType = watch.findAll("watchEndpointMusicConfig").firstOrNull()?.str("musicVideoType")
+        return MusicItem.Song(
+            watch.str("videoId") ?: return null, title, artistRefs(r["subtitle"]["runs"].array()), null, null, thumb,
+            isVideo = videoType != null && videoType != "MUSIC_VIDEO_TYPE_ATV",
+            episode = if (videoType == VT_EPISODE) Episode() else null,
+        )
     }
 
     /**
@@ -488,10 +489,7 @@ object YtmParser {
         val thumb = bestThumbnail(r)
         val nav = r["title"]["runs"].array().firstOrNull()?.get("navigationEndpoint") ?: r["onTap"]
         nav["browseEndpoint"]?.let { return browseItem(it, cleanSubtitle(subtitle), thumb, r, title) }
-        nav["watchEndpoint"].str("videoId")?.let {
-            return MusicItem.Song(it, title, artistRefs(r["subtitle"]["runs"].array()), null, null, thumb, isVideo = false)
-        }
-        return null
+        return nav["watchEndpoint"]?.let { watchItem(it, title, r, thumb) }
     }
 
     private fun browseItem(browse: JsonElement, subtitle: String, thumb: String?, ctx: JsonObject, title: String): MusicItem? =
@@ -518,7 +516,7 @@ object YtmParser {
         if (linked.isNotEmpty()) return linked
         // Unlinked: first run that isn't a type label / separator / duration / count.
         return guessFrom.map { it.str("text").orEmpty().trim() }
-            .firstOrNull { it.isNotEmpty() && it != "•" && it !in TYPE_LABELS && !DURATION.matches(it) }
+            .firstOrNull { it.isNotEmpty() && it != "•" && it !in TypeLabels && !DURATION.matches(it) }
             ?.let { listOf(ArtistRef(it, null)) }.orEmpty()
     }
 
@@ -530,7 +528,7 @@ object YtmParser {
             .map { ArtistRef(it.str("text").orEmpty(), it["navigationEndpoint"]["browseEndpoint"].str("browseId")) }
     }
 
-    private fun cleanSubtitle(s: String) = s.split(" • ").filterNot { it in TYPE_LABELS }.joinToString(" • ")
+    private fun cleanSubtitle(s: String) = s.split(" • ").filterNot { it in TypeLabels }.joinToString(" • ")
 
     private fun MusicItem.sameAs(other: MusicItem): Boolean = when {
         this is MusicItem.Song && other is MusicItem.Song -> videoId == other.videoId
@@ -600,7 +598,6 @@ object YtmParser {
         "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer", "musicHeaderRenderer",
     )
     private val DURATION = Regex("^\\d{1,2}(:\\d{2}){1,2}$")
-    private val TYPE_LABELS = setOf("Song", "Video", "Album", "Single", "EP", "Artist", "Playlist", "Episode", "Podcast", "Profile")
 
     private const val PT_ALBUM = "MUSIC_PAGE_TYPE_ALBUM"
     private const val PT_AUDIOBOOK = "MUSIC_PAGE_TYPE_AUDIOBOOK"
@@ -642,7 +639,6 @@ internal fun JsonElement.findAll(key: String): List<JsonObject> {
     return out
 }
 
-/** Like [findAll] for several keys, preserving document order, not descending into matches. */
 /**
  * The queue's items. Signed in, a song that also has a music video comes wrapped with the other
  * version under `counterpart` (the audio/video switch in the official app); that one is not a
@@ -665,6 +661,7 @@ internal fun JsonElement.queueItems(): List<JsonObject> {
     return out
 }
 
+/** Like [findAll] for several keys, preserving document order, not descending into matches. */
 internal fun JsonElement.findAllOf(keys: Collection<String>): List<Pair<String, JsonObject>> {
     val out = ArrayList<Pair<String, JsonObject>>()
     fun walk(e: JsonElement) {

@@ -73,7 +73,7 @@ private fun longestRising(xs: List<Int>): Set<Int> {
 fun CollectionPage.has(edits: List<PlaylistEdit>): Boolean {
     // Doing them again changes nothing once they are done.
     val again = edited(edits)
-    return again.title == title && again.own == own && again.tracks.map { it.setVideoId } == tracks.map { it.setVideoId }
+    return again.title == title && again.own == own && again.description?.trim().orEmpty() == description?.trim().orEmpty() && again.tracks.map { it.setVideoId } == tracks.map { it.setVideoId }
 }
 
 /** [this] page after [edits], as YouTube will show it once it has them. */

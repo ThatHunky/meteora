@@ -32,6 +32,7 @@ import dev.thathunky.meteora.ytm.PremiumCheck
 import dev.thathunky.meteora.ytm.YtmAuthProvider
 import dev.thathunky.meteora.ytm.YtmClient
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -68,7 +69,8 @@ class DownloadManager @Inject constructor(
     val index = DownloadIndex(db)
     /** Smart downloads' listening log, in the same database. Written by LocalEngine (phone target only). */
     val listens = ListenLog(SqliteListenStore(db), scope)
-    private val http = okHttp
+    /** For covers. The shared client waits for ever, for the PC's websocket; a cover that stalled held up the whole queue. */
+    private val http = okHttp.newBuilder().readTimeout(15, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build()
     private val downloader = Downloader(context, okHttp, resolver)
     private val gateLock = Mutex()
 
@@ -179,10 +181,7 @@ class DownloadManager @Inject constructor(
 
     private fun enqueue(entries: List<DownloadEntry>, fromAlbum: Boolean) {
         val now = System.currentTimeMillis()
-        entries.forEachIndexed { i, e ->
-            val merged = DownloadRules.merge(index.get(e.videoId), e.copy(addedAtMs = now + i), fromAlbum)
-            index.put(merged)
-        }
+        entries.forEachIndexed { i, e -> index.ask(e.copy(addedAtMs = now + i), fromAlbum) }
         schedule()
     }
 

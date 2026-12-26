@@ -443,13 +443,14 @@ fn parse_answers(raw: &str, sig: &[String], n: &[String]) -> Result<(Map<String,
 
 /// The error's first line, short, with the challenge values taken out: those must never reach a log.
 pub(crate) fn clean(error: &str, challenges: &[String]) -> String {
-    let mut e: String = error.lines().next().unwrap_or("").chars().take(200).collect();
+    let mut e: String = error.lines().next().unwrap_or("").to_string();
+    // Before it is cut: half a value at the end would not be found.
     for c in challenges {
         if !c.is_empty() {
             e = e.replace(c.as_str(), "…");
         }
     }
-    if e.trim().is_empty() { "unknown error".into() } else { e }
+    if e.trim().is_empty() { "unknown error".into() } else { e.chars().take(200).collect() }
 }
 
 #[cfg(test)]
@@ -485,5 +486,8 @@ mod tests {
         fails(r#"{"out":{"type":"result","responses":[]}}"#);
         fails("null");
         fails("not json");
+        // A value that lies across the cut is taken out whole.
+        let long = clean(&format!("{}secretS", "x".repeat(196)), &all);
+        assert!(!long.contains("sec") && long.chars().count() <= 200);
     }
 }

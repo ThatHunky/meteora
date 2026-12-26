@@ -67,6 +67,8 @@ class PageLoader(
                 _page.value = Load.Ready(now + next)
                 _more.value = More.None
             } catch (e: CancellationException) {
+                // Not read after all: the page may stay (a refresh that fails), and then this token is asked for again.
+                seen.remove(token.value)
                 throw e
             } catch (_: Exception) {
                 seen.remove(token.value)

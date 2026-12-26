@@ -50,6 +50,11 @@ class DownloadIndex(private val store: DownloadStore) {
         _songs.value = _songs.value + (e.videoId to e)
     }
 
+    /** A song asked for (again). In one step, so a download that finishes at this moment keeps its file. */
+    fun ask(e: DownloadEntry, fromAlbum: Boolean) = synchronized(this) {
+        put(DownloadRules.merge(get(e.videoId), e, fromAlbum))
+    }
+
     fun delete(videoId: String) {
         remove(videoId)
     }

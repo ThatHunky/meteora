@@ -44,7 +44,9 @@ class YtmClient(
     private val auth: YtmAuthProvider = YtmAuthProvider { null },
 ) {
     @Volatile private var clientVersion: String = FALLBACK_CLIENT_VERSION
-    @Volatile private var versionChecked = false
+    @Volatile private var versionRead = false
+    /** `System.nanoTime` of the last try, null before the first. */
+    @Volatile private var versionTriedAt: Long? = null
     private val json = Json { ignoreUnknownKeys = true }
     /** Who YouTube thinks a signed-out caller is. Only for this run, and never sent with the account. */
     @Volatile private var visitor: String? = null
@@ -456,14 +458,18 @@ class YtmClient(
         }
     }
 
-    /** The web client version drifts; read the current one from the page once per process. */
+    /** The web client version drifts; read the current one from the page once per process. A failed try (offline) is repeated, a minute later at the earliest. */
     private suspend fun ensureClientVersion() {
-        if (versionChecked) return
-        versionChecked = true
+        val now = System.nanoTime()
+        if (versionRead || versionTriedAt?.let { now - it < VERSION_PAUSE_NS } == true) return
+        versionTriedAt = now
         runCatching {
             val page = http.get(ORIGIN) { header(HttpHeaders.UserAgent, USER_AGENT) }.bodyAsText()
             Regex("\"INNERTUBE_CLIENT_VERSION\":\"([0-9.]+)\"").find(page)?.groupValues?.get(1)
-        }.getOrNull()?.let { clientVersion = it }
+        }.getOrNull()?.let {
+            clientVersion = it
+            versionRead = true
+        }
     }
 
     /** [code]: how the params of this filter start, whatever the query. */
@@ -489,6 +495,7 @@ class YtmClient(
     companion object {
         const val ORIGIN = "https://music.youtube.com"
         private const val MAX_PAGES = 100
+        private const val VERSION_PAUSE_NS = 60_000_000_000L
         private const val CPN_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 
         /** The account's cookies go along with this call: YouTube's own hosts over HTTPS only. */

@@ -50,26 +50,30 @@ class ShareReceiverActivity : ComponentActivity() {
         }
         player.acquire()
         lifecycleScope.launch {
-            // Wait briefly for the PC; commands go through the normal throttled path.
-            val connected = withTimeoutOrNull(6_000) {
-                player.connection.first { it is ConnectionState.Connected || it == ConnectionState.Unpaired || it == ConnectionState.Unauthorized }
-            }
-            if (connected !is ConnectionState.Connected) {
-                toast(R.string.share_no_pc)
-            } else {
-                when (target) {
-                    is ShareTarget.Video ->
-                        if (target.playlistId != null) player.play(PlayIntent.Collection(target.playlistId, target.videoId))
-                        else player.play(PlayIntent.SongRadio(target.videoId))
-                    is ShareTarget.Playlist -> player.play(PlayIntent.Collection(target.playlistId))
-                    is ShareTarget.Album -> actions.play(MusicItem.Album(target.browseId, "", "", null, null))
-                    is ShareTarget.Artist -> actions.play(MusicItem.Artist(target.browseId, "", "", null))
+            try {
+                // Wait briefly for the PC; commands go through the normal throttled path.
+                val connected = withTimeoutOrNull(6_000) {
+                    player.connection.first { it is ConnectionState.Connected || it == ConnectionState.Unpaired || it == ConnectionState.Unauthorized }
                 }
-                toast(R.string.share_playing, connected.pcName)
-                // Give the throttler / album lookup a moment before releasing the session.
-                kotlinx.coroutines.delay(4_000)
+                if (connected !is ConnectionState.Connected) {
+                    toast(R.string.share_no_pc)
+                } else {
+                    when (target) {
+                        is ShareTarget.Video ->
+                            if (target.playlistId != null) player.play(PlayIntent.Collection(target.playlistId, target.videoId))
+                            else player.play(PlayIntent.SongRadio(target.videoId))
+                        is ShareTarget.Playlist -> player.play(PlayIntent.Collection(target.playlistId))
+                        is ShareTarget.Album -> actions.play(MusicItem.Album(target.browseId, "", "", null, null))
+                        is ShareTarget.Artist -> actions.play(MusicItem.Artist(target.browseId, "", "", null))
+                    }
+                    toast(R.string.share_playing, connected.pcName)
+                    // Give the throttler / album lookup a moment before releasing the session.
+                    kotlinx.coroutines.delay(4_000)
+                }
+            } finally {
+                // Also when Home was pressed meanwhile: this activity keeps no history, so it is destroyed then.
+                player.release()
             }
-            player.release()
             finish()
         }
     }

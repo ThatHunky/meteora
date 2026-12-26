@@ -33,6 +33,7 @@ import androidx.media3.datasource.HttpDataSource
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
+import dev.thathunky.meteora.data.LibraryActions
 import dev.thathunky.meteora.stream.VideoQuality
 import dev.thathunky.meteora.library.DeviceFiles
 import dev.thathunky.meteora.ytm.VideoSegment
@@ -64,6 +65,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -704,8 +706,7 @@ class LocalEngine @Inject constructor(
         startId?.let(::warmUnlessDownloaded)
         if (first != null && first.videoId == startId) {
             scope.launch(Dispatchers.Main) {
-                radioContinuation = null
-                automix = null
+                forgetSource()
                 apply(Loaded(listOf(first), 0, null, false), 0, true)
                 startedAlone = first.videoId
             }
@@ -742,23 +743,39 @@ class LocalEngine @Inject constructor(
         return true
     }
 
-    private suspend fun queueFor(intent: PlayIntent, shuffle: Boolean): Loaded =
-        when (intent) {
-            is PlayIntent.SongRadio -> ytm.watchQueue(videoId = intent.videoId)
-            // YouTube shuffles the whole list; here only its first 50 tracks could be shuffled.
-            is PlayIntent.Collection -> ytm.watchQueue(intent.startVideoId, intent.playlistId, YtmClient.SHUFFLE_PARAMS.takeIf { shuffle && !isEndless(intent.playlistId) })
-            PlayIntent.LikedSongs -> ytm.watchQueue(playlistId = "LM")
-        }.also { playlistId = (intent as? PlayIntent.Collection)?.playlistId ?: (intent as? PlayIntent.SongRadio)?.let { "RDAMVM${it.videoId}" } ?: "LM" }
-            .let { q -> radioQueue = dev.thathunky.meteora.filter.FilterApply.isRadio(intent); filter.startQueue(q, intent) }
-            .let { q ->
-                // Shuffle without a chosen track (from a list's menu): start on a random one, as YTM does.
-                val randomStart = shuffle && intent is PlayIntent.Collection && intent.startVideoId == null && q.songs.isNotEmpty()
-                val start = if (randomStart) q.songs.indices.random() else q.startIndex
-                Loaded(
-                    q.songs.map { it.toLocal() }, start, q.continuation, shuffle, q.likes, q.automix,
-                    byYouTube = shuffle && intent is PlayIntent.Collection && !isEndless(intent.playlistId),
-                )
-            }
+    /** Only reads: the queue that plays changes when the answer is taken, not when it is asked for. */
+    private suspend fun queueFor(intent: PlayIntent, shuffle: Boolean): Loaded {
+        val q = filter.startQueue(
+            when (intent) {
+                is PlayIntent.SongRadio -> ytm.watchQueue(videoId = intent.videoId)
+                // YouTube shuffles the whole list; here only its first 50 tracks could be shuffled.
+                is PlayIntent.Collection -> ytm.watchQueue(intent.startVideoId, intent.playlistId, YtmClient.SHUFFLE_PARAMS.takeIf { shuffle && !isEndless(intent.playlistId) })
+                PlayIntent.LikedSongs -> ytm.watchQueue(playlistId = "LM")
+            },
+            intent,
+        )
+        // Shuffle without a chosen track (from a list's menu): start on a random one, as YTM does.
+        val randomStart = shuffle && intent is PlayIntent.Collection && intent.startVideoId == null && q.songs.isNotEmpty()
+        val start = if (randomStart) q.songs.indices.random() else q.startIndex
+        return Loaded(
+            q.songs.map { it.toLocal() }, start, q.continuation, shuffle, q.likes, q.automix,
+            byYouTube = shuffle && intent is PlayIntent.Collection && !isEndless(intent.playlistId),
+            source = when (intent) {
+                is PlayIntent.SongRadio -> "RDAMVM${intent.videoId}"
+                is PlayIntent.Collection -> intent.playlistId
+                PlayIntent.LikedSongs -> "LM"
+            },
+            radio = dev.thathunky.meteora.filter.FilterApply.isRadio(intent),
+        )
+    }
+
+    /** Before a new queue: the last one's next pages, its autoplay and its name are not this one's. Main thread. */
+    private fun forgetSource() {
+        radioContinuation = null
+        automix = null
+        playlistId = null
+        radioQueue = false
+    }
 
     /**
      * Start radio from the track playing now. It keeps playing; the rest of the queue is replaced
@@ -774,6 +791,8 @@ class LocalEngine @Inject constructor(
             withContext(Dispatchers.Main) {
                 val p = _player ?: return@withContext
                 if (p.currentMediaItem?.mediaId != videoId) return@withContext
+                playlistId = loaded.source
+                radioQueue = loaded.radio
                 radioContinuation = loaded.continuation
                 automix = null
                 mergeLikes(loaded.likes)
@@ -809,9 +828,8 @@ class LocalEngine @Inject constructor(
         songs.getOrNull(startIndex)?.let { warmUnlessDownloaded(it.videoId) }
         scope.launch(Dispatchers.Main) {
             mergeLikes(likes)
+            forgetSource()
             playlistId = source
-            radioContinuation = null
-            automix = null
             apply(Loaded(songs, startIndex, null, false), positionMs, playWhenReady)
         }
     }
@@ -824,15 +842,19 @@ class LocalEngine @Inject constructor(
         val likes: Map<String, LikeStatus> = emptyMap(),
         val automix: AutomixRef? = null,
         val byYouTube: Boolean = false,
+        /** The playlist it came from, and whether that is a radio. */
+        val source: String? = null,
+        val radio: Boolean = false,
     )
 
-    /** Take YouTube's like statuses, except for tracks rated here since: ours is newer. Main thread. */
     /** Liked or unliked from a menu, not from the player: the player's heart follows. */
     fun noteLike(videoId: String, on: Boolean) = scope.launch(Dispatchers.Main) {
         likes[videoId] = if (on) LikeStatus.Like else LikeStatus.Indifferent
+        ratedHere.add(videoId)
         publish()
     }
 
+    /** Take YouTube's like statuses, except for tracks rated here since: ours is newer. Main thread. */
     private fun mergeLikes(fromYouTube: Map<String, LikeStatus>) {
         for ((id, status) in fromYouTube) if (id !in ratedHere) likes[id] = status
     }
@@ -851,6 +873,8 @@ class LocalEngine @Inject constructor(
             // Warm the first track's stream while ExoPlayer is being set up (a no-op if play() already did).
             warmUnlessDownloaded(loaded.songs[loaded.start.coerceIn(0, loaded.songs.lastIndex)].videoId)
             withContext(Dispatchers.Main) {
+                playlistId = loaded.source
+                radioQueue = loaded.radio
                 radioContinuation = loaded.continuation
                 automix = loaded.automix
                 mergeLikes(loaded.likes)
@@ -891,6 +915,7 @@ class LocalEngine @Inject constructor(
         if (songs.isEmpty()) return@launch
         val p = player
         if (p.mediaItemCount == 0) {
+            forgetSource()
             apply(Loaded(songs, 0, null, false), 0, true)
             return@launch
         }
@@ -951,13 +976,9 @@ class LocalEngine @Inject constructor(
     fun handle(command: Command) = scope.launch(Dispatchers.Main) {
         val p = _player ?: return@launch
         when (command) {
-            Command.Play -> { if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play() }
+            Command.Play -> start(p)
             Command.Pause -> p.pause()
-            Command.PlayPause -> if (p.isPlaying || (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)) p.pause() else {
-                if (p.playbackState == Player.STATE_IDLE) p.prepare()
-                if (p.playbackState == Player.STATE_ENDED) p.seekTo(0, 0)
-                p.play()
-            }
+            Command.PlayPause -> if (p.isPlaying || (p.playWhenReady && p.playbackState == Player.STATE_BUFFERING)) p.pause() else start(p)
             Command.Next -> p.seekToNextMediaItem()
             Command.Previous -> p.seekToPrevious()
             is Command.SeekTo -> p.seekTo((command.seconds * 1000).toLong())
@@ -995,6 +1016,13 @@ class LocalEngine @Inject constructor(
             else -> Log.d(TAG, "ignored on phone: ${command.name}")
         }
         publish()
+    }
+
+    /** A queue that played to its end starts over; after an error the player has to be prepared again. */
+    private fun start(p: Player) {
+        if (p.playbackState == Player.STATE_IDLE) p.prepare()
+        if (p.playbackState == Player.STATE_ENDED) p.seekTo(0, 0)
+        p.play()
     }
 
     /**
@@ -1075,6 +1103,8 @@ class LocalEngine @Inject constructor(
                 withContext(Dispatchers.Main) {
                     likes[id] = now
                     ratedHere.remove(id)
+                    // Given from a menu, it was noted for the lists as well.
+                    library.note(LibraryActions.likeKey(id), now == LikeStatus.Like)
                     publish()
                 }
                 _errors.tryEmit(it)
@@ -1128,7 +1158,7 @@ class LocalEngine @Inject constructor(
             },
             progressSec = p.currentPosition / 1000.0,
             reportedAtMs = SystemClock.elapsedRealtime(),
-            volume = (userVolume * 100).toInt(),
+            volume = (userVolume * 100).roundToInt(),
             muted = userVolume == 0f,
             adPlaying = false,
             track = Track(
@@ -1163,12 +1193,12 @@ class LocalEngine @Inject constructor(
         )
     }
 
-    /** Whether [s] plays with its picture now. */
     private fun rememberPlace(p: ExoPlayer) {
         val item = p.currentMediaItem?.takeIf { it.isEpisode() } ?: return
         resume.left(item.mediaId, p.currentPosition, p.duration.takeIf { it != C.TIME_UNSET } ?: 0)
     }
 
+    /** Whether [s] plays with its picture now. */
     private fun withPicture(s: LocalSong) = videoMode && s.videoId !in noVideo && s.videoPlan != null &&
         !(listening.noMobileVideo.on.value && listening.metered())
 

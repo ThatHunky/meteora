@@ -217,7 +217,11 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     val changed by actions.library.changed.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         actions.library.failed.collect { f ->
-            val text = if (f == LibraryActions.Failure.SignedOut) R.string.library_change_signed_out else R.string.library_change_failed
+            val text = when (f) {
+                LibraryActions.Failure.SignedOut -> R.string.library_change_signed_out
+                LibraryActions.Failure.Refused -> R.string.library_change_failed
+                LibraryActions.Failure.Unread -> R.string.load_failed
+            }
             Toast.makeText(context.applicationContext, context.getString(text), Toast.LENGTH_LONG).show()
         }
     }

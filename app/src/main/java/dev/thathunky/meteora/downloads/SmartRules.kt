@@ -186,8 +186,7 @@ object SmartRules {
      * the set is replaced in one refresh, and nothing played in the last 14 days is removed. Free
      * room (the set is smaller than the size) is filled without counting as replacement. A set
      * larger than the size (the size was lowered) loses its lowest scores first, whatever the rules.
-     */
-    /**
+     *
      * [replace]: false when part of the input could not be fetched (likes or Home failed). The
      * wanted list is then built from less than it should be, so nothing is swapped out on its
      * word; free room is still filled and a lowered size still applies.

@@ -14,11 +14,6 @@ import kotlinx.serialization.json.contentOrNull
 object LikeProbe {
     private const val TAG = "LikeProbe"
 
-    /**
-     * What do the item menus on Home (or in a queue) offer? The official app has "Not interested"
-     * and "Don't recommend artist"; this logs each menu entry's renderer, icon and endpoint kinds
-     * with counts. No titles, ids or tokens.
-     */
     /** What a page is built of: renderer names and how many, never what is in them. */
     suspend fun shape(ytm: YtmClient, browseId: String) {
         val root = runCatching { if (browseId == "accounts") ytm.accountsRaw() else ytm.browse(browseId) }.getOrElse { Log.i(TAG, "shape failed: $it"); return }
@@ -62,6 +57,11 @@ object LikeProbe {
         counts.forEach { (k, n) -> Log.i(TAG, "shape x$n $k".take(900)) }
     }
 
+    /**
+     * What do the item menus on Home (or in a queue) offer? The official app has "Not interested"
+     * and "Don't recommend artist"; this logs each menu entry's renderer, icon and endpoint kinds
+     * with counts. No titles, ids or tokens.
+     */
     suspend fun menus(ytm: YtmClient, queueOf: String?) {
         val root = runCatching { if (queueOf != null) ytm.nextRaw(queueOf, null) else ytm.browse("FEmusic_home") }
             .getOrElse { Log.i(TAG, "menus failed: $it"); return }
@@ -107,7 +107,7 @@ object LikeProbe {
             val other = (c?.get("counterpartRenderer") as? JsonObject)?.get("playlistPanelVideoRenderer") as? JsonObject
             val map = c?.get("segmentMap") as? JsonObject
             val segs = map?.values?.firstOrNull { it is JsonArray } as? JsonArray
-            Log.i(TAG, "pair \"${primary?.get("title").runsText().take(40)}\" ${primary?.str("videoId")} ${kind(primary)} len=${primary?.get("lengthText").runsText()} ↔ ${other?.str("videoId")} ${kind(other)} len=${other?.get("lengthText").runsText()}")
+            Log.i(TAG, "pair ${primary?.str("videoId")?.take(4)}… ${kind(primary)} len=${primary?.get("lengthText").runsText()} ↔ ${other?.str("videoId")?.take(4)}… ${kind(other)} len=${other?.get("lengthText").runsText()}")
             Log.i(TAG, "  counterpart keys=${c?.keys} segmentMap keys=${map?.keys} segments=${segs?.size}")
             segs?.take(4)?.forEach { Log.i(TAG, "  segment $it") }
         }

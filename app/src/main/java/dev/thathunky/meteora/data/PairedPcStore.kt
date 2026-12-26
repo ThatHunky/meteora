@@ -61,14 +61,24 @@ class PairedPcStore @Inject constructor(
     private val key = stringPreferencesKey("pc_encrypted")
     private val json = Json { ignoreUnknownKeys = true }
 
-    val pc: Flow<PairedPc?> = context.pcDataStore.data.map { prefs ->
-        prefs[key]?.let(secure::decrypt)?.let { runCatching { json.decodeFromString<PairedPc>(it) }.getOrNull() }
-    }
+    val pc: Flow<PairedPc?> = context.pcDataStore.data.map { it.read() }
 
     suspend fun save(pc: PairedPc) {
         val enc = secure.encrypt(json.encodeToString(PairedPc.serializer(), pc))
         context.pcDataStore.edit { it[key] = enc }
     }
+
+    /** Changes the pairing stored now, in one step. Nothing happens when there is none: a forgotten PC stays forgotten. */
+    suspend fun update(change: (PairedPc) -> PairedPc) {
+        context.pcDataStore.edit { prefs ->
+            val now = prefs.read() ?: return@edit
+            val new = change(now)
+            if (new != now) prefs[key] = secure.encrypt(json.encodeToString(PairedPc.serializer(), new))
+        }
+    }
+
+    private fun Preferences.read(): PairedPc? =
+        this[key]?.let(secure::decrypt)?.let { runCatching { json.decodeFromString<PairedPc>(it) }.getOrNull() }
 
     suspend fun clear() {
         context.pcDataStore.edit { it.remove(key) }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -450,6 +451,8 @@ fun IndexScroller(
     ) {
         val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
         fun at(y: Float) = ((y / heightPx) * n).toInt().coerceIn(0, n - 1)
+        // Cut off by a change of the letters, a drag reports neither its end nor a cancel.
+        LaunchedEffect(n, heightPx) { dragging = false }
         // Letters too close together: draw every k-th one; touch still reaches all of them.
         val step = maxOf(1, kotlin.math.ceil(14f / (maxHeight.value / n)).toInt())
         Column(
