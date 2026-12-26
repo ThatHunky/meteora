@@ -76,10 +76,18 @@ class YtmClient(
     /** The accounts and channels this sign-in can act as; empty signed out. */
     suspend fun accounts(): List<YtmAccount> {
         if (auth.headers() == null) return emptyList()
-        return YtmParser.accounts(post("account/accounts_list", buildJsonObject {
-            put("requestType", "ACCOUNTS_LIST_REQUEST_TYPE_CHANNEL_SWITCHER")
-            put("callCircumstance", "SWITCHING_USERS_FULL")
-        }))
+        return YtmParser.accounts(accountsRaw())
+    }
+
+    /** The web player's own account menu. (`account/accounts_list` answers this client with nothing but "OK".) */
+    internal suspend fun accountsRaw(): JsonElement {
+        val res = http.get("$ORIGIN/getAccountSwitcherEndpoint") {
+            header(HttpHeaders.UserAgent, USER_AGENT)
+            header(HttpHeaders.Referrer, "$ORIGIN/")
+            auth.headers()?.forEach { (k, v) -> header(k, v) }
+        }
+        if (!res.status.isSuccess()) throw YtmException(res.status.value, "account switcher: HTTP ${res.status.value}")
+        return YtmParser.guarded(res.bodyAsText())
     }
 
     /** Every item of a grid or list page: a shelf's "More", or one of the [LibrarySection]s. */

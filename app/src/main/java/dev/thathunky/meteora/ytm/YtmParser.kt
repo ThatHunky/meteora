@@ -258,7 +258,10 @@ object YtmParser {
 
     private fun showRef(run: JsonElement) = ArtistRef(run.str("text").orEmpty(), run["navigationEndpoint"]["browseEndpoint"].str("browseId"))
 
-    /** The accounts and channels of `account/accounts_list`. */
+    /** JSON behind the `)]}'` line that YouTube puts before some answers. */
+    fun guarded(text: String): JsonElement = kotlinx.serialization.json.Json.parseToJsonElement(text.substring(text.indexOf('{').coerceAtLeast(0)))
+
+    /** The accounts and channels of the account switcher. */
     fun accounts(root: JsonElement): List<YtmAccount> = root.findAllOf(listOf("accountItem", "accountItemRenderer")).mapNotNull { (_, a) ->
         val name = a["accountName"].runsText().ifBlank { return@mapNotNull null }
         // Not something to act as: "Add account" and accounts that are signed out.

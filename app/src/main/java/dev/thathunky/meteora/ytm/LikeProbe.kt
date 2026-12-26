@@ -21,16 +21,25 @@ object LikeProbe {
      */
     /** What a page is built of: renderer names and how many, never what is in them. */
     suspend fun shape(ytm: YtmClient, browseId: String) {
-        val root = runCatching { ytm.browse(browseId) }.getOrElse { Log.i(TAG, "shape failed: $it"); return }
+        val root = runCatching { if (browseId == "accounts") ytm.accountsRaw() else ytm.browse(browseId) }.getOrElse { Log.i(TAG, "shape failed: $it"); return }
         val counts = java.util.TreeMap<String, Int>()
         fun walk(e: kotlinx.serialization.json.JsonElement, path: String) {
             when (e) {
-                is JsonObject -> e.forEach { (k, v) -> if (k.endsWith("Renderer")) counts.merge("$path>${k.removeSuffix("Renderer")} ${(v as? JsonObject)?.keys}", 1, Int::plus); walk(v, if (k.endsWith("Renderer")) "$path>${k.removeSuffix("Renderer")}" else path) }
+                is JsonObject -> e.forEach { (k, v) -> if (k.endsWith("Renderer") || k == "accountItem") counts.merge("$path>${k.removeSuffix("Renderer")} ${(v as? JsonObject)?.keys}", 1, Int::plus); walk(v, if (k.endsWith("Renderer")) "$path>${k.removeSuffix("Renderer")}" else path) }
                 is JsonArray -> e.forEach { walk(it, path) }
                 else -> Unit
             }
         }
         walk(root, "")
+        // Few or no renderers: the key paths themselves.
+        fun keys(e: kotlinx.serialization.json.JsonElement, path: String, depth: Int) {
+            when (e) {
+                is JsonObject -> if (depth < 9) e.forEach { (k, v) -> if (k != "responseContext") { counts.merge("$path.$k", 1, Int::plus); keys(v, "$path.$k", depth + 1) } }
+                is JsonArray -> e.forEach { keys(it, "$path[]", depth) }
+                else -> Unit
+            }
+        }
+        if (counts.size < 5) keys(root, "", 0)
         counts.forEach { (k, n) -> Log.i(TAG, "shape x$n $k".take(900)) }
     }
 

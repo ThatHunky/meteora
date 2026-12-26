@@ -16,7 +16,9 @@ import dev.thathunky.meteora.stream.StreamResolver
 import dev.thathunky.meteora.ytm.YtmAuthProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import coil3.request.crossfade
 import okhttp3.OkHttpClient
 
@@ -76,6 +78,21 @@ class MeteoraApp : Application(), coil3.SingletonImageLoader.Factory {
                     val video = intent.getStringExtra("video")
                     // --es shape <browseId>: what a page is built of.
                     val shape = intent.getStringExtra("shape")
+                    // --es tree 1: browses the session's library as a car does, and logs how much is in it.
+                    if (intent.hasExtra("tree")) {
+                        withContext(Dispatchers.Main) {
+                            val token = androidx.media3.session.SessionToken(context, android.content.ComponentName(context, dev.thathunky.meteora.playback.MeteoraSessionService::class.java))
+                            val browser = androidx.media3.session.MediaBrowser.Builder(context.applicationContext, token).buildAsync().await()
+                            val root = browser.getLibraryRoot(null).await().value
+                            android.util.Log.i("LikeProbe", "tree root ${root?.mediaId}")
+                            root?.let { browser.getChildren(it.mediaId, 0, 50, null).await().value }.orEmpty().forEach { f ->
+                                val inside = browser.getChildren(f.mediaId, 0, 200, null).await().value.orEmpty()
+                                android.util.Log.i("LikeProbe", "tree ${f.mediaId}: ${inside.size}, playable ${inside.count { it.mediaMetadata.isPlayable == true }}, first is ${inside.firstOrNull()?.mediaId?.substringBefore('/')}")
+                            }
+                            browser.release()
+                        }
+                        return@launch
+                    }
                     if (shape != null) dev.thathunky.meteora.ytm.LikeProbe.shape(deps.ytm(), shape)
                     else if (video != null) dev.thathunky.meteora.ytm.LikeProbe.video(deps.ytm(), video)
                     else if (menus != null) dev.thathunky.meteora.ytm.LikeProbe.menus(deps.ytm(), menus.takeIf { it != "home" })

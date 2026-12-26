@@ -105,7 +105,6 @@ import kotlinx.coroutines.delay
 
 /** The account's listening history. */
 private const val HISTORY = "FEmusic_history"
-private const val ACTIVITY = "FEmusic_activity_feed"
 
 private data class Tab(val route: Route, @StringRes val label: Int, val icon: ImageVector)
 
@@ -237,7 +236,6 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     BackHandler(enabled = tabIndex != 0 && backStack.size == 1 && !playerExpanded) { tabIndex = 0 }
 
     val historyTitle = stringResource(R.string.library_history)
-    val activityTitle = stringResource(R.string.library_activity)
     val provider = entryProvider<NavKey> {
         entry<HomeRoute> {
             HomeScreen(opener, longPress, onSignIn = { push(SignInRoute) }, openMore, openTile, contentBottom, header = {
@@ -255,7 +253,6 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                 },
                 onNewPlaylist = { playlists.create() },
                 onHistory = { push(PageRoute(HISTORY, null, historyTitle)) },
-                onActivity = { push(PageRoute(ACTIVITY, null, activityTitle)) },
                 bottomPadding = contentBottom,
                 openTab = libraryTab,
                 onTabOpened = { libraryTab = null },

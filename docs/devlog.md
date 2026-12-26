@@ -799,7 +799,8 @@ Slice F, plan in `podcasts-uploads-plan.md`.
 
 - **New:** podcast shows and episodes as such (page, search filters, Library, details, go to podcast); episodes go on where they were left on this phone and can have their pauses skipped; the account's own uploads in Library, a button to upload a file; choosing which of the account's channels to act as.
 - **Checked:** 403 unit tests (5 new), a debug build.
-- **Not checked:** anything on a phone yet: the test phone was busy with other work. Uploading is written from how the web player does it and has never been run, because it changes the account. Whether uploads play signed in, and acting as another channel, are not known to work.
+- **Checked on the OP7T later that day:** a podcast search, a show's page, an episode playing 1.7 s after the tap, going on at the same place (54:39) after another track. The channel list first came back as nothing but "OK" from `account/accounts_list`; the web player's own `getAccountSwitcherEndpoint` has it.
+- **Not checked:** uploads and podcasts in Library (both empty for this account), trimming silence. Uploading is written from how the web player does it and has never been run, because it changes the account. Whether uploads play signed in, and acting as another channel (this account has one), are not known to work.
 
 ### Outside the app, device files, captions (2026-12-26)
 
@@ -807,8 +808,9 @@ Plan in `outside-app-plan.md`.
 
 - **New:** a home-screen widget and a Quick Settings tile, launcher shortcuts, "play … on Meteora", a browse tree for Android Auto, Library → Device files, captions on videos.
 - **Checked:** 408 unit tests (5 new), a debug build. Captions of two public videos were read from the PC with the same call the app makes.
-- **Not checked:** anything on a phone yet, Android Auto, voice.
+- **Checked on the OP7T:** the tile pausing and resuming; the Downloads shortcut; "play …" as an intent, which played the right song; the car's tree read through a real media browser inside the app (50 items of Home, 13 playlists, 17 albums); captions in time with a video.
+- **Not checked:** the widget on a home screen, a real car or Android Auto, spoken requests, Device files past its permission page (the permission is the owner's to give).
 
 ### Comments and activity (2026-12-26)
 
-Slice H, plan in `comments-plan.md`: a comments sheet (order, further pages, replies) from the player's and a song's menu, for reading only, and the account's activity page beside History in Library. 412 unit tests (4 new) and a debug build pass.
+Slice H, plan in `comments-plan.md`: a comments sheet (order, further pages, replies) from the player's and a song's menu, for reading only. 412 unit tests (4 new) and a debug build pass. On the OP7T: comments, their count and orders, and replies. The activity feed answered HTTP 500 for the signed-in account, so its button was taken out again.

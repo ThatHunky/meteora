@@ -54,7 +54,7 @@ class PodcastTest {
     }
 
     @Test fun accounts() {
-        val list = YtmParser.accounts(Json.parseToJsonElement("""{"contents":[
+        val list = YtmParser.accounts(YtmParser.guarded(")]}'\n" + """{"contents":[
             {"accountItem":{"accountName":{"simpleText":"Me"},"isSelected":true,"serviceEndpoint":{"selectActiveIdentityEndpoint":{"supportedTokens":[{"accountStateToken":{}}]}}}},
             {"accountItem":{"accountName":{"simpleText":"Band"},"channelHandle":{"simpleText":"@band"},"isSelected":false,"serviceEndpoint":{"selectActiveIdentityEndpoint":{"supportedTokens":[{"pageIdToken":{"pageId":"42"}}]}}}},
             {"accountItem":{"accountName":{"simpleText":"Off"},"isDisabled":true}}]}"""))
