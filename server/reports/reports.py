@@ -18,8 +18,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY = 32 * 1024
 PER_HOUR = 60  # from one address
-PER_DAY = 5000  # in all, so nobody can fill the disk
+PER_DAY = 5000  # in all
 KEEP_DAYS = 180
+MAX_DB = 200 * 1024 * 1024  # the oldest reports go first when it is full
+CLEAN_EVERY = 3600  # seconds
 KINDS = {"day", "crash", "anr", "native"}
 ID = re.compile(r"[0-9a-f-]{36}")
 DAY = re.compile(r"\d{4}-\d\d-\d\d")
@@ -64,6 +66,7 @@ class Store:
     def __init__(self, path):
         self.lock = threading.Lock()
         self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.execute("PRAGMA secure_delete = ON")  # Deleted reports are overwritten, not only unlinked.
         self.db.execute("CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, received TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL)")
         self.db.execute("CREATE INDEX IF NOT EXISTS by_day ON reports(received)")
         self.db.commit()
@@ -72,12 +75,29 @@ class Store:
         """False when today's limit is reached. The same report twice is stored once."""
         today = today or datetime.date.today()
         with self.lock, self.db:
-            self.db.execute("DELETE FROM reports WHERE received < ?", ((today - datetime.timedelta(days=KEEP_DAYS)).isoformat(),))
+            self._trim(today)
             if self.db.execute("SELECT count(*) FROM reports WHERE received = ?", (today.isoformat(),)).fetchone()[0] >= PER_DAY:
                 return False
             # The day only: the time of arrival would say more about a person than is needed.
             self.db.execute("INSERT OR IGNORE INTO reports VALUES(?,?,?,?)", (report["id"], today.isoformat(), report["kind"], json.dumps(report)))
+            self._trim(today)
             return True
+
+    def clean(self, today=None):
+        """On a timer too: with no new reports the old ones would otherwise stay."""
+        with self.lock, self.db:
+            self._trim(today or datetime.date.today())
+
+    def _trim(self, today):
+        self.db.execute("DELETE FROM reports WHERE received < ?", ((today - datetime.timedelta(days=KEEP_DAYS)).isoformat(),))
+        while self.size() > MAX_DB:
+            if not self.db.execute("DELETE FROM reports WHERE rowid IN (SELECT rowid FROM reports ORDER BY received, rowid LIMIT 100)").rowcount:
+                break
+
+    def size(self):
+        """Bytes in use. The file itself keeps freed pages and fills them again."""
+        pages, free, each = (self.db.execute(f"PRAGMA {p}").fetchone()[0] for p in ("page_count", "freelist_count", "page_size"))
+        return (pages - free) * each
 
     def since(self, days):
         first = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
@@ -98,6 +118,16 @@ class Limit:
                 self.hour, self.seen = hour, Counter()
             self.seen[address] += 1
             return self.seen[address] <= self.most
+
+
+def keep_clean(store, stop):
+    while True:
+        try:
+            store.clean()
+        except sqlite3.Error as e:
+            print("cleanup failed:", e, file=sys.stderr, flush=True)
+        if stop.wait(CLEAN_EVERY):
+            return
 
 
 def handler(store, limit):
@@ -186,6 +216,7 @@ def main(args):
     store = Store(os.environ.get("DB", "reports.db"))
     days = int(args[1]) if len(args) > 1 else 30
     if what == "serve":
+        threading.Thread(target=keep_clean, args=(store, threading.Event()), daemon=True).start()
         ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("PORT", "8799"))), handler(store, Limit())).serve_forever()
     elif what == "summary":
         print(summary(store.since(days), days))

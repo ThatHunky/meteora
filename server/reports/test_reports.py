@@ -2,6 +2,7 @@ import datetime
 import http.client
 import json
 import threading
+import time
 import unittest
 import uuid
 from http.server import ThreadingHTTPServer
@@ -46,6 +47,41 @@ class Stored(unittest.TestCase):
         self.store.add(r.clean(day()), today - datetime.timedelta(days=r.KEEP_DAYS + 1))
         self.store.add(r.clean(day()), today)
         self.assertEqual(1, len(self.store.since(9999)))
+
+    def test_old_reports_go_with_no_new_ones(self):
+        today = datetime.date.today()
+        self.store.add(r.clean(day()), today - datetime.timedelta(days=r.KEEP_DAYS + 1))
+        self.store.add(r.clean(day()), today - datetime.timedelta(days=r.KEEP_DAYS))
+        r.CLEAN_EVERY, was = 0.01, r.CLEAN_EVERY
+        stop = threading.Event()
+        worker = threading.Thread(target=r.keep_clean, args=(self.store, stop))
+        worker.start()
+        try:
+            for _ in range(200):
+                if len(self.store.since(9999)) == 1:
+                    break
+                time.sleep(0.01)
+            self.assertEqual(1, len(self.store.since(9999)))
+            self.assertTrue(worker.is_alive())
+        finally:
+            stop.set()
+            worker.join()
+            r.CLEAN_EVERY = was
+
+    def test_a_full_database_drops_the_oldest(self):
+        r.MAX_DB, was = 2 * 1024 * 1024, r.MAX_DB
+        try:
+            today = datetime.date.today()
+            trace = ["at " + "x" * 390] * 60
+            for i in range(200):
+                self.assertTrue(self.store.add(r.clean(crash(trace=trace, day=str(today - datetime.timedelta(days=199 - i)))), today - datetime.timedelta(days=(199 - i) // 2)))
+            self.assertLessEqual(self.store.size(), r.MAX_DB)
+            left = self.store.since(9999)
+            self.assertGreater(len(left), 20)
+            self.assertLess(len(left), 200)
+            self.assertEqual(str(today), left[-1]["day"])
+        finally:
+            r.MAX_DB = was
 
     def test_the_day_is_capped(self):
         r.PER_DAY, was = 2, r.PER_DAY

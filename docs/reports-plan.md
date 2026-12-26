@@ -31,7 +31,7 @@ Nothing is counted or written before the switch is on. Switching off deletes wha
 
 ## Receiver (`server/reports/`)
 
-Python's standard library and SQLite: nothing to update. Listens on 127.0.0.1 behind Caddy, in a systemd sandbox. 32 KB per report, 60 an hour per address (kept in memory only), 5,000 a day in all. Deletes after 180 days. `reports.py summary` prints the numbers.
+Python's standard library and SQLite: nothing to update. Listens on 127.0.0.1 behind Caddy, in a systemd sandbox. 32 KB per report, 60 an hour per address (kept in memory only), 5,000 a day in all. Deletes after 180 days, checked every hour and not only when a report comes in. The database is kept under 200 MB; when it is full the oldest reports go first. `reports.py summary` prints the numbers.
 
 ## Reading a crash from a release build
 

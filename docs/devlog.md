@@ -898,3 +898,9 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **`v0.1.0-alpha.4`**, code 4: everything since alpha 3. Its name map is kept in `mappings/4.zip` on the PC only (git-ignored).
 - **Checked:** 438 tests; same signing key as alpha 3; the file downloaded from GitHub has the checksum of the built one, installs over the old build on the OP7T and plays. The app there offered the update.
 - **Not checked:** installing through the app's own button, as that phone does not allow Meteora to install apps; updating straight from the published alpha 3.
+
+### Report receiver: old reports go on their own, and a size limit (2026-12-26)
+
+- **The gap:** reports past 180 days were deleted only when a new one came in. The receiver now also checks at start and every hour.
+- **Size:** the database is kept under 200 MB; when full, the oldest reports go first. Deleted reports are overwritten in the file.
+- **Checked:** 10 receiver tests, on the PC and on the VPS. On the VPS a planted 181-day-old row went after a restart with no new report, and a 179-day-old one stayed; both are removed. The public address still answers. **Not checked:** the hourly run on the VPS (the timer is covered by a test), and whether server backups keep copies longer.
