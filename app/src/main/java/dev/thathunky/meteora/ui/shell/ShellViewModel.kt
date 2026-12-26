@@ -82,6 +82,13 @@ class ShellViewModel @Inject constructor(
 
     fun reconnect() = player.reconnect()
 
+    fun setPreciseVolume(on: Boolean) {
+        viewModelScope.launch {
+            store.save((pairedPc.value ?: return@launch).copy(preciseVolume = on))
+            player.reconnect()
+        }
+    }
+
     fun forgetPc() {
         viewModelScope.launch {
             store.clear()

@@ -910,3 +910,9 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **Why:** the owner's Pixel 9 Pro could not reach pear-desktop. Windows Firewall let the player in on Public networks only and the network was Private. The earlier phone test had gone through `adb reverse`, which skips the firewall, so it could not show this.
 - **New:** "How to connect a PC", opened from the pairing page, from its error and from Settings → Paired PC. Plan: `pc-guide-plan.md`.
 - **Checked:** with a firewall rule for port 26538 added by the owner, the Pixel found pear-desktop by its own network sweep, paired after Allow, and showed the track, volume and like over real Wi-Fi. The guide on the OP7T from all three places and back, in English and Ukrainian. 438 tests. **Not checked:** the "Allow an app" steps followed by hand on a PC, and the YTMDesktop steps.
+
+### pear-desktop's volume with its Precise Volume plugin (2026-12-26)
+
+- **The bug:** the volume did not match the PC. The plugin sets the loudness itself with the wheel, so 39% on the PC showed as 69 here, and "volume up" from there made the music quieter.
+- **Fix:** a switch in Settings → Paired PC for pear-desktop, since its API does not tell whether the plugin is on. A new pairing keeps it. Measurements in `pear-desktop-plan.md`.
+- **Checked:** 439 tests; on the OP7T against a throwaway 3.12.1 with both volume plugins on: after the wheel up and down and the phone's volume keys, both sides had the same number each time. **Not checked:** on the owner's own player; the switch's text in Ukrainian on screen.

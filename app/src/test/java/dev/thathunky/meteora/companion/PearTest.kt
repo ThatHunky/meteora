@@ -96,6 +96,24 @@ class PearTest {
         }
     }
 
+    @Test fun `with Precise Volume the reported loudness is the number`() = runBlocking<Unit> {
+        val work = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val pc = FakePlayer()
+        val s = PearSession(pc.client, ep, "t", work, { _, _ -> error("no list") }, { 0 }, { throw it }, preciseVolume = true)
+        fun wheel(v: Int) = s.onMessage(PearMessage("VOLUME_CHANGED", volume = v.toDouble(), muted = false))
+        for (v in listOf(39, 40, 1, 0, 100, 58)) { wheel(v); assertEquals(v, s.state.value.volume) }
+        // Louder on the phone is louder on the PC: 44 sent as it is would have come out as 16.
+        wheel(39)
+        s.send(Command.VolumeUp)
+        val sent = pc.bodies.last()["volume"]!!.jsonPrimitive.int
+        assertEquals(44.0, PearVolume.loudness(sent), 1.5)
+        assertEquals(44.0, s.state.value.volume.toDouble(), 1.5)
+        for (v in 0..100) {
+            s.send(Command.SetVolume(v))
+            assertEquals(v.toDouble(), s.state.value.volume.toDouble(), 1.5)
+        }
+    }
+
     @Test fun `socket messages`() {
         fun parse(s: String) = CompanionJson.decodeFromString<PearMessage>(s)
         var s = PearState().with(parse("""{"type":"PLAYER_INFO","song":{"videoId":"a","title":"A","artist":"X","songDuration":213,"album":null,"isPaused":false,"elapsedSeconds":36},"isPlaying":true,"muted":false,"position":36,"volume":20,"repeat":"ALL","shuffle":false}"""), 1_000)

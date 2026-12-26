@@ -54,8 +54,9 @@ data class PearState(
     val isPlaying: Boolean = false,
     val position: Double = 0.0,
     val reportedAtMs: Long = 0,
-    /** Where the PC's slider stands, 0–100. */
+    /** What the PC shows, 0–100: the slider's place, or the loudness itself with [preciseVolume]. */
     val volume: Int = 100,
+    val preciseVolume: Boolean = false,
     val muted: Boolean = false,
     val repeat: RepeatMode = RepeatMode.None,
     val shuffle: Boolean = false,
@@ -74,7 +75,7 @@ data class PearState(
             position = m.position ?: position,
             // The position holds only for the moment it was reported in.
             reportedAtMs = if (m.position != null) nowMs else reportedAtMs,
-            volume = m.volume?.let { PearVolume.slider(it, volume) } ?: volume,
+            volume = m.volume?.let { if (preciseVolume) it.roundToInt().coerceIn(0, 100) else PearVolume.slider(it, volume) } ?: volume,
             muted = m.muted ?: muted,
             repeat = when (m.repeat) {
                 null -> repeat
@@ -140,12 +141,17 @@ data class PearState(
     }
 }
 
-/** The player takes the slider's position and reports how loud that is: `(16^(x/100) - 1) / 15`. */
+/**
+ * The player takes the slider's position and reports how loud that is: `(16^(x/100) - 1) / 15`.
+ * Its "Precise Volume" plugin sets the loudness itself with the wheel and the arrow keys and shows
+ * that number, so the same report then means another percentage on the PC.
+ */
 object PearVolume {
     fun loudness(slider: Int): Double = (16.0.pow(slider / 100.0) - 1) / 15 * 100
 
     /** The slider's position behind [loudness]; [last], when that fits, since the reported whole number is coarse. */
     fun slider(loudness: Double, last: Int): Int =
-        if (kotlin.math.abs(loudness(last) - loudness) < 1) last
-        else (100 * ln(1 + 15 * loudness.coerceIn(0.0, 100.0) / 100) / ln(16.0)).roundToInt()
+        if (kotlin.math.abs(loudness(last) - loudness) < 1) last else slider(loudness)
+
+    fun slider(loudness: Double): Int = (100 * ln(1 + 15 * loudness.coerceIn(0.0, 100.0) / 100) / ln(16.0)).roundToInt()
 }

@@ -36,6 +36,8 @@ data class PairedPc(
     val lastGood: String? = null,
     /** Pairings made before there was a choice have none: they are YTMDesktop. */
     val kind: PcKind = PcKind.Ytmd,
+    /** pear-desktop's "Precise Volume" plugin is on; its API does not say so. */
+    val preciseVolume: Boolean = false,
 ) {
     /** LAN first, Tailscale second, everything else (WSL/Hyper-V adapters) last. */
     fun preferredOrder(): List<String> {

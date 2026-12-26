@@ -26,3 +26,9 @@ The queue changed on the PC shows here only at the next track. Lists are cut at 
 ## Tests
 
 The volume curve, socket messages, the queue's indexes with a song in it twice, commands and queue filling against a fake server that adds out of order; on the phone against the real player over `adb reverse`.
+
+## Volume with its plugins (measured on 3.12.1, 2026-12-26)
+
+- **Precise Volume** sets the loudness itself with the wheel and arrow keys, and shows that number: 58% on the PC is reported as 58. Its slider and the API still go through the curve: 80 is reported as 55. Nothing in the API tells the two apart, so Settings → Paired PC has a switch. With it on, Meteora shows the reported loudness and converts what it sends.
+- What stays off with it on: after the phone sets 44, the PC's own slider stands at its place on the curve (75 or so) until the wheel is used again. That is the player's own doing; dragging its slider does the same.
+- **Exponential Volume** changes only what is heard, not what is reported.

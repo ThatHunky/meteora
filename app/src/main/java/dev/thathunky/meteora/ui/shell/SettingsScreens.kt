@@ -206,6 +206,12 @@ fun PcSettingsScreen(vm: ShellViewModel, open: (Route) -> Unit, onBack: () -> Un
     val pc by vm.pairedPc.collectAsStateWithLifecycle()
     SettingsPage(R.string.settings_pc, onBack, bottomPadding) {
         StatusBlock(pc?.name ?: stringResource(R.string.not_connected), pc?.let { (listOf(stringResource(it.kind.label())) + it.preferredOrder()).joinToString(" · ") })
+        pc?.takeIf { it.kind == dev.thathunky.meteora.data.PcKind.Pear }?.let {
+            dev.thathunky.meteora.ui.settings.SettingsSwitchRow(
+                stringResource(R.string.precise_volume), it.preciseVolume, vm::setPreciseVolume,
+                supporting = stringResource(R.string.precise_volume_note),
+            )
+        }
         MButton(stringResource(R.string.settings_repair), { open(PairingRoute) })
         MButton(stringResource(R.string.guide_title), { open(PcGuideRoute) }, kind = ButtonKind.Outlined)
         MButton(stringResource(R.string.settings_forget), vm::forgetPc, kind = ButtonKind.Outlined)

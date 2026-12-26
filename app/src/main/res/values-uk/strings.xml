@@ -617,6 +617,9 @@
     <string name="reports_ask_yes">Надсилати</string>
     <string name="reports_ask_no">Ні, дякую</string>
 
+    <string name="precise_volume">У pear-desktop увімкнено «Precise Volume»</string>
+    <string name="precise_volume_note">Увімкніть, якщо користуєтеся цим плагіном: гучність тут збігатиметься з відсотками, які показує коліщатко миші на ПК.</string>
+
     <!-- How to connect a PC -->
     <string name="guide_title">Як під’єднати ПК</string>
     <string name="guide_server">Увімкніть сервер у програвачі</string>

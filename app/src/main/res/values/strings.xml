@@ -608,6 +608,9 @@
     <string name="reports_ask_yes">Send reports</string>
     <string name="reports_ask_no">No thanks</string>
 
+    <string name="precise_volume">“Precise Volume” is on in pear-desktop</string>
+    <string name="precise_volume_note">Turn this on if you use that plugin, so the volume here matches the percentage the mouse wheel shows on the PC.</string>
+
     <!-- How to connect a PC -->
     <string name="guide_title">How to connect a PC</string>
     <string name="guide_server">Turn on the server in the player</string>

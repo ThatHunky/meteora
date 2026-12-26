@@ -218,6 +218,7 @@ class PlayerRepository @Inject constructor(
             songsOf = ::songsOf,
             now = SystemClock::elapsedRealtime,
             onError = ::handleError,
+            preciseVolume = pc.preciseVolume,
         )
         var outcome = Outcome.Lost
         var showing: Job? = null

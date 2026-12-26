@@ -4,6 +4,7 @@ import dev.thathunky.meteora.companion.Command
 import dev.thathunky.meteora.companion.Endpoint
 import dev.thathunky.meteora.companion.RepeatMode
 import dev.thathunky.meteora.domain.LikeStatus
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,8 +35,9 @@ class PearSession(
     private val now: () -> Long,
     private val onError: (Throwable) -> Unit,
     private val random: Random = Random.Default,
+    preciseVolume: Boolean = false,
 ) {
-    private val _state = MutableStateFlow(PearState())
+    private val _state = MutableStateFlow(PearState(preciseVolume = preciseVolume))
     val state: StateFlow<PearState> = _state.asStateFlow()
 
     /** Filling or reordering the queue; anything new to play replaces it. */
@@ -99,11 +101,13 @@ class PearSession(
 
     private suspend fun post(path: String) = client.post(endpoint, token, path)
 
-    private suspend fun setVolume(slider: Int) {
-        val to = slider.coerceIn(0, 100)
+    private suspend fun setVolume(volume: Int) {
+        val precise = _state.value.preciseVolume
+        // The player takes the slider's place either way.
+        val slider = volume.coerceIn(0, 100).let { if (precise) PearVolume.slider(it.toDouble()) else it }
         // Before asking: the answer over the socket is coarse and is read against this value.
-        _state.update { it.copy(volume = to) }
-        client.post(endpoint, token, "volume", buildJsonObject { put("volume", to) })
+        _state.update { it.copy(volume = if (precise) PearVolume.loudness(slider).roundToInt() else slider) }
+        client.post(endpoint, token, "volume", buildJsonObject { put("volume", slider) })
     }
 
     private suspend fun play(videoId: String?, playlistId: String?) {

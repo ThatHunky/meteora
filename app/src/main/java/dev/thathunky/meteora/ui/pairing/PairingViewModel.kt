@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import dev.thathunky.meteora.companion.discovery.LanScanner
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -185,7 +186,8 @@ class PairingViewModel @Inject constructor(
             _step.value = PairingStep.Failed(name, PairingStep.Reason.Denied)
             return
         }
-        store.save(PairedPc(name, addresses.distinct(), endpoint.port, token, lastGood = endpoint.host, kind = PcKind.Pear))
+        val precise = store.pc.first()?.takeIf { it.kind == PcKind.Pear }?.preciseVolume ?: false
+        store.save(PairedPc(name, addresses.distinct(), endpoint.port, token, lastGood = endpoint.host, kind = PcKind.Pear, preciseVolume = precise))
         player.reconnect()
         _step.value = PairingStep.Done(name)
     }
