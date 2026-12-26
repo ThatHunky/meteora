@@ -935,3 +935,12 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **`v0.1.0-alpha.5`**, code 5: the PC guide, the Precise Volume switch and the review's fixes. Its name map is kept in `mappings/5.zip` on the PC only (git-ignored).
 - **Checked:** 441 tests; the file downloaded from GitHub has the checksum of the built one. That build on the OP7T opens, loads Home and Library and plays, and its own update check finds alpha 5 as the latest.
 - **Not checked:** an update from the published alpha 4 through the app, and the PC, widget and signed-out fixes on a phone (the release notes say so).
+
+### The review's PC fixes on a phone, and sharing that always crashed (2026-12-27)
+
+- **Found:** with a PC as the target, sharing a link to Meteora crashed the app every time, in the published alphas too. Its activity had a "no display" theme, which Android allows only if the activity finishes at once, and it waits for the PC. The review had missed it. It is a transparent window now that lets touches through. **Fixed after alpha 5, so alpha 5 still crashes.**
+- **Checked on the OP7T** (Android 15) with a throwaway pear-desktop 3.12.1: it reconnects after the player restarts; after Forget no track stays and the pause key does not reach the PC.
+- **Checked against a small stand-in for YTMDesktop's server**, as YTMDesktop is not on this PC: Cancel at the code goes back to the list; after the server ends the connection the app is back in about a second, and asks for the state only once 5 s have passed; a shared song plays, and the connection closes, also after leaving at once. 441 app tests.
+- **A correction:** the mute *key* never crashed the app. Android drops it for a remote player. Only an app that mutes Meteora through Media3 reached that code, and that was not tried. Alpha 5's release notes name the key.
+- **The VPS runs the new receiver:** 11 tests there; through the public address a report with a control code is refused and a good one stored. The test row is removed. The old file is kept beside it as `reports.py.bak-alpha4`.
+- **Not checked:** the real YTMDesktop, the crash on leaving the pairing page, two PCs in the search, the widget, being signed out, a second account.
