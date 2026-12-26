@@ -30,7 +30,10 @@ TEXT = {"app": 40, "build": 10, "model": 80, "lang": 20}
 
 
 def clean(r):
-    """The known fields of a report, or ValueError. Anything else in it is dropped, not stored."""
+    """The known fields of a report, or ValueError. Anything else in it is dropped, not stored.
+
+    Printable text only: it is shown in a terminal, where control codes would act.
+    """
     if not isinstance(r, dict) or r.get("v") != 1 or r.get("kind") not in KINDS:
         raise ValueError("kind")
     for field, form in (("id", ID), ("day", DAY)):
@@ -39,7 +42,7 @@ def clean(r):
     datetime.date.fromisoformat(r["day"])
     out = {k: r[k] for k in ("id", "kind", "day")}
     for field, most in TEXT.items():
-        if not isinstance(r.get(field), str) or len(r[field]) > most:
+        if not isinstance(r.get(field), str) or len(r[field]) > most or not r[field].isprintable():
             raise ValueError(field)
         out[field] = r[field]
     for field in ("code", "android"):
@@ -56,7 +59,7 @@ def clean(r):
         out["counts"] = counts
     else:
         trace = r.get("trace")
-        if not isinstance(trace, list) or len(trace) > 400 or not all(isinstance(x, str) and len(x) <= 400 for x in trace):
+        if not isinstance(trace, list) or len(trace) > 400 or not all(isinstance(x, str) and len(x) <= 400 and x.isprintable() for x in trace):
             raise ValueError("trace")
         out["trace"] = trace
     return out
@@ -148,9 +151,9 @@ def handler(store, limit):
             if not limit.ok(self.headers.get("X-Real-IP") or self.client_address[0]):
                 return self.answer(429)
             size = self.headers.get("Content-Length", "")
-            if not size.isdigit():
+            if not re.fullmatch("[0-9]+", size):  # isdigit() takes "²" too, and int() does not.
                 return self.answer(411)
-            if int(size) > MAX_BODY:
+            if len(size) > 9 or int(size) > MAX_BODY:
                 return self.answer(413)
             try:
                 report = clean(json.loads(self.rfile.read(int(size))))

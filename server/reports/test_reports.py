@@ -27,7 +27,8 @@ class Clean(unittest.TestCase):
 
     def test_bad_reports_are_refused(self):
         for bad in ([], day(v=2), day(kind="x"), day(id="1"), day(day="2026-13-01"), day(app="x" * 41), day(code=True), day(android="36"),
-                    day(counts={"A title": 1}), day(counts={"opened": "3"}), day(counts={"opened": -1}), crash(trace="text"), crash(trace=["x" * 401])):
+                    day(counts={"A title": 1}), day(counts={"opened": "3"}), day(counts={"opened": -1}), crash(trace="text"), crash(trace=["x" * 401]),
+                    day(model="A\x1b[2J"), crash(trace=["at a\x1b]0;x"]), crash(trace=["a\nb"])):
             with self.assertRaises(ValueError, msg=str(bad)[:80]):
                 r.clean(bad)
 
@@ -111,9 +112,9 @@ class Http(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def post(self, body, path="/v1/report"):
+    def post(self, body, path="/v1/report", size=None):
         c = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
-        c.request("POST", path, body, {"X-Real-IP": "203.0.113.5"})
+        c.request("POST", path, body, {"X-Real-IP": "203.0.113.5"} | ({"Content-Length": size} if size else {}))
         return c.getresponse().status
 
     def test_answers(self):
@@ -124,6 +125,9 @@ class Http(unittest.TestCase):
         self.assertEqual(400, self.post("[" * 30000))
         self.assertEqual(429, self.post(json.dumps(day())))
         self.assertEqual(1, len(self.store.since(1)))
+
+    def test_a_length_that_is_no_number(self):
+        self.assertEqual(411, self.post("{}", size="\xb2"))
 
 
 if __name__ == "__main__":
