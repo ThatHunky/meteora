@@ -198,6 +198,19 @@ Tests: fixtures for chips, moods, charts, new releases, each filter.
 
 Comments (read first), activity feed. The comments tab exists in the `next` response [probe], but its contents were not requested. Posting stays out unless asked for.
 
+### I. Your own themes (asked for on 2026-12-26, not part of parity)
+
+The owner asked for custom theming, "maybe CSS or something better". CSS has nothing to style here: the app is native Compose. Instead, a theme made in the app:
+
+- **What it sets:** the colours of `Palette` (background, raised surfaces, text, three accents, red, light or dark), the look it starts from (`LookId`), and on top of that look its corners, outline, shadow, gradient and typeface (`Look`).
+- **Editor:** in Settings → Appearance, "New theme" starts from a copy of any theme, with a live preview and a warning when text on background is hard to read.
+- **Sharing:** export and import as a small JSON file with a format version. An imported file is untrusted: known fields only, values clamped, a size limit, no fonts or links in it.
+- **Storage:** `ThemeStore` keeps the list; `AppTheme` gains a `Custom` kind. A deleted or unreadable theme falls back to Album art.
+
+Files: `ui/theme/{Themes,ThemeStore,Look}.kt`, `ui/settings/AppearanceSettings.kt`, new `ui/settings/ThemeEditor.kt`, both `strings.xml`.
+Tests: JSON round trip, unknown and broken files, clamping, contrast, the fallback.
+When: after C, unless the owner wants it sooner.
+
 ## The three players
 
 Library, playlists, history, search and Explore talk to YouTube directly, so they are the same whatever plays the music. Playback features differ:

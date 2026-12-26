@@ -727,3 +727,14 @@ Plan: [page-controls-plan.md](page-controls-plan.md).
 ### Now Playing rearranged (2026-12-26)
 
 Review and reasons: [now-playing-layout.md](now-playing-layout.md). The PC's volume moved from the bottom edge to under the device chip; Download, Lyrics, Queue and ⋮ moved from the top corner to a row under the transport; swiping up opens the queue; Like and Dislike sit beside the title; landscape has its own two-column layout.
+
+### The last three pieces on the OP7T (2026-12-26)
+
+NDK 30.0.16248370 and the Rust Android target are installed on this PC, so the APK builds here again. A release-signed build of `main` went over alpha 2 on the phone (the version still reads alpha 3; nothing was published). Signed out, playing on the phone.
+
+- **Now Playing:** portrait and landscape both fit, in Expressive (English) and in Terminal (Ukrainian, the widest labels). Swiping up opens the queue.
+- **Lists:** an artist's Top songs, scrolled by a script, showed 128 different rows (rows without a readable artist or length were not counted); Shuffle from it gave a queue of 50 and played 878 ms after the tap. The page's ⋮ menu opens.
+- **Pages:** the artist page's Shuffle, radio, Play all, Subscribe, description and More are there; an album's tracks name the artist. Subscribe while signed out says to sign in.
+- **Fixed after seeing it:** Subscribe pushed ⋮ onto a second line, so Subscribe now has that line to itself; "More" sat above its heading's line; songs under an artist's card in search had no artist; Find in playlist opened behind the keyboard without the cursor, so it now takes the cursor and hides the cover while open; the cover of a page without its own (Top songs) was a stretched list thumbnail, seen by the owner, and is now asked for at 1080 px; the theme cards in Appearance lost the tops of their square corners (Mono, Moonfly, Gruvbox) to the ripple's rounded bounds, also seen by the owner.
+- **Checked:** 357 unit tests pass (one new, for the artist in search).
+- **Not checked:** anything signed in (Library lists, Save, Subscribe, Like), the PC target and so the volume row in its new place, Retro, Flat and Soft, a large font, a download of a long list, and sorting.

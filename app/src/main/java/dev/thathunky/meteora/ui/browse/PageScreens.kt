@@ -19,6 +19,7 @@ import dev.thathunky.meteora.library.LibraryCollation
 import dev.thathunky.meteora.library.LibraryScreen
 import dev.thathunky.meteora.library.LibrarySort
 import dev.thathunky.meteora.library.SectionedList
+import dev.thathunky.meteora.domain.withArtSize
 import dev.thathunky.meteora.ui.components.MChip
 import dev.thathunky.meteora.ui.components.MenuChoice
 import dev.thathunky.meteora.ui.components.SortGroupBar
@@ -67,6 +68,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -175,7 +178,9 @@ fun CollectionScreen(
         val artistPage = p.artists.firstOrNull { it.browseId != null }
         val tracks = remember(p.tracks, sort, find, collation) { arranged(p.tracks, sort, find, collation) }
         LazyColumn(contentPadding = PaddingValues(bottom = bottomPadding)) {
-            item {
+            // While finding, the field and the matches have the screen: under the cover and the
+            // buttons the keyboard hid both.
+            if (find == null) item(key = "hero") {
                 Hero(
                     art, title, p.subtitle, p.secondSubtitle, round = false,
                     onSubtitle = artistPage?.let { a -> { opener.open(MusicItem.Artist(a.browseId!!, a.name, "", null)) } },
@@ -278,7 +283,7 @@ fun CollectionScreen(
                 )
             }
             moreRow(more, vm::retryMore)
-            p.shelves.forEachIndexed { i, shelf ->
+            if (find == null) p.shelves.forEachIndexed { i, shelf ->
                 item(key = "sh$i") { SectionHeader(shelf.title) }
                 item(key = "sc$i") { ShelfRow(shelf.items, opener, onLongPress) }
             }
@@ -305,12 +310,19 @@ private fun TrackListBar(find: String?, onFind: (String?) -> Unit, sort: Library
             MChip(stringResource(R.string.find_in_playlist), selected = find != null, onClick = { onFind(if (find == null) "" else null) })
         }
         if (find != null) {
+            // Opened to type in: the cursor and the keyboard come with it, but not again on a rotation.
+            val focus = remember { FocusRequester() }
+            var focused by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                if (!focused) focus.requestFocus()
+                focused = true
+            }
             OutlinedTextField(
                 value = find,
                 onValueChange = onFind,
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.find_in_playlist)) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = LocalLook.current.screenPadding, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = LocalLook.current.screenPadding, vertical = 4.dp).focusRequester(focus),
             )
         }
     }
@@ -421,8 +433,10 @@ fun ArtistScreen(
                                 )
                             }
                         },
+                        RowAction(priority = 4) { PageMenuButton { onLongPress(MusicItem.Artist(browseId, p.name, "", p.thumbnail)) } },
+                        // Last and stretched: it does not fit beside the others, so it gets a line to itself.
                         p.subscription?.let { s ->
-                            RowAction(priority = 2) {
+                            RowAction(priority = 2, weight = 1f) {
                                 val on = changed[LibraryActions.channelKey(s.channelId)] ?: s.subscribed
                                 val label = stringResource(if (on) R.string.action_subscribed else R.string.action_subscribe)
                                 MButton(
@@ -433,7 +447,6 @@ fun ArtistScreen(
                                 )
                             }
                         },
-                        RowAction(priority = 4) { PageMenuButton { onLongPress(MusicItem.Artist(browseId, p.name, "", p.thumbnail)) } },
                     ),
                     Modifier.fillMaxWidth().padding(horizontal = LocalLook.current.screenPadding, vertical = 12.dp),
                 )
@@ -441,7 +454,8 @@ fun ArtistScreen(
             }
             p.shelves.forEachIndexed { si, shelf ->
                 item(key = "h$si") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The header has more room above its text than below, so centred the button sat higher.
+                    Row(verticalAlignment = Alignment.Bottom) {
                         SectionHeader(shelf.title, Modifier.weight(1f))
                         if (shelf.more != null) MButton(stringResource(R.string.action_more), { onMore(shelf) }, kind = ButtonKind.Text)
                     }
@@ -483,7 +497,8 @@ private fun Hero(thumbnail: String?, title: String, subtitle: String?, second: S
     ) {
         Column(Modifier.fillMaxWidth().padding(look.screenPadding), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(32.dp))
-            ArtworkFrame(thumbnail, if (round) ArtKind.Artist else ArtKind.Hero, Modifier.fillMaxWidth(0.72f).aspectRatio(1f))
+            // A page with no cover of its own shows its first track's, and that is a 60 or 120 px list picture.
+            ArtworkFrame(thumbnail?.withArtSize(1080), if (round) ArtKind.Artist else ArtKind.Hero, Modifier.fillMaxWidth(0.72f).aspectRatio(1f))
             Spacer(Modifier.height(20.dp))
             Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, textAlign = TextAlign.Center)
             subtitle?.takeIf { it.isNotBlank() }?.let {

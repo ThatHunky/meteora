@@ -35,4 +35,4 @@ Paging (two pages, repeated token, a failing page, both request forms), album ar
 
 ## Verify on the phone
 
-A playlist of more than 300 tracks: scroll to the end, shuffle, add to the queue, download. Liked songs past 100. An owned playlist's title. Unplug the PC while it plays: the notification turns to paused. This needs an APK, which this PC cannot build until the NDK and the Rust Android target are back.
+A playlist of more than 300 tracks: scroll to the end, shuffle, add to the queue, download. Liked songs past 100. An owned playlist's title. Unplug the PC while it plays: the notification turns to paused..

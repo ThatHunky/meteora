@@ -279,7 +279,11 @@ private fun ThemeCard(t: AppTheme, look: Look, selected: Boolean, mode: ThemeMod
     val name = themeName(t)
     val author = (t as? AppTheme.Fixed)?.author?.let { stringResource(R.string.theme_by, it) }
     // The card previews the look too: its corner, its surface and its font.
-    val shape = RoundedCornerShape(if (look.id == LookId.Expressive) 16.dp else look.cornerMedium)
+    val corner = if (look.id == LookId.Expressive) 16.dp else look.cornerMedium
+    val shape = RoundedCornerShape(corner)
+    // The ripple's bounds. Never rounder on top than the card, or they shave a square card's corners.
+    val top = minOf(corner, 8.dp)
+    val bounds = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = 8.dp, bottomEnd = 8.dp)
     val unselectedBorder = when (look.surface) {
         SurfaceStyle.Tonal -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         else -> BorderStroke(look.outline, preview.outline)
@@ -288,7 +292,7 @@ private fun ThemeCard(t: AppTheme, look: Look, selected: Boolean, mode: ThemeMod
         Modifier
             .width(112.dp)
             // Only the ripple's bounds: the preview's own 24–28 dp corners cut into the name below it.
-            .clip(MaterialTheme.shapes.small)
+            .clip(bounds)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = listOfNotNull(name, author).joinToString(", ") }
             .padding(bottom = 4.dp),

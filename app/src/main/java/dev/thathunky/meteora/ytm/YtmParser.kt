@@ -20,8 +20,13 @@ object YtmParser {
     // ---- public entry points ----
 
     fun search(root: JsonElement): SearchResults {
-        val card = root.findAll("musicCardShelfRenderer").firstOrNull()?.let(::cardItem)
+        val shelf = root.findAll("musicCardShelfRenderer").firstOrNull()
+        val card = shelf?.let(::cardItem)
+        // The songs inside an artist's card say only "Song • 4:51": the artist is the card's.
+        val ofCard = shelf?.songRows().orEmpty().map { it.videoId }.toSet()
+        val artist = (card as? MusicItem.Artist)?.let { ArtistRef(it.title, it.browseId) }
         val items = root.findAll("musicResponsiveListItemRenderer").mapNotNull(::responsiveItem)
+            .map { if (artist != null && it is MusicItem.Song && it.artists.isEmpty() && it.videoId in ofCard) it.copy(artists = listOf(artist)) else it }
             .filterNot { card != null && it.sameAs(card) }
         return SearchResults(card, items)
     }

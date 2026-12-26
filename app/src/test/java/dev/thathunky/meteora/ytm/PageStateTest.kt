@@ -72,6 +72,19 @@ class PageStateTest {
         assertEquals(ItemMarks(), marksOf(own, mapOf(LibraryActions.savedKey("PLx") to true)))
     }
 
+    @Test fun `songs in an artist's search card take the card's artist`() {
+        fun row(id: String) = """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},"flexColumns":[
+            {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"T"}]}}},
+            {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"},{"text":" • "},{"text":"4:51"}]}}}]}}"""
+        val r = YtmParser.search(Json.parseToJsonElement(
+            """{"a":{"musicCardShelfRenderer":{"title":{"runs":[{"text":"Band","navigationEndpoint":{"browseEndpoint":{"browseId":"UCb",
+            "browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}}]},
+            "contents":[${row("in")}]}},"b":[${row("out")}]}""",
+        ))
+        assertEquals(listOf(ArtistRef("Band", "UCb")), (r.items[0] as MusicItem.Song).artists)
+        assertTrue((r.items[1] as MusicItem.Song).artists.isEmpty())
+    }
+
     @Test fun `find and sort in a playlist`() {
         fun s(id: String, title: String, artist: String) = MusicItem.Song(id, title, listOf(ArtistRef(artist, null)), null, null, null, false)
         val list = listOf(s("1", "Zebra", "Cat"), s("2", "Apple", "Dog"), s("3", "Mango", "Catfish"))
