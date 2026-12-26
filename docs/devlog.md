@@ -835,3 +835,13 @@ On the OP7T, signed in, media volume at 0.
 - **The shrunk release build passes again.** The lint crash of the earlier run did not come back, and its cause is not known.
 - **Not checked, needs the owner:** saving, subscribing, liking, removing from history and uploading (they change the account), counting plays, music permission, notifications.
 - **Not checked, needs something else:** mobile-data rules (Wi-Fi off cuts adb), a real car, volume by ear, TalkBack, a download of over 100 songs, YTMDesktop itself since the volume slider moved.
+
+### Like, save and subscribe on a real account (2026-12-26)
+
+On the OP7T with the release build, each one undone afterwards. The state was read again after restarting the app, so it came from YouTube.
+
+- **Right:** saving an album put it on top of Library, Albums, and removing took it out. Subscribing raised the artist's count by one and unsubscribing lowered it again. A like from the player showed after a restart and in Liked songs, and removing it showed too.
+- **Wrong, not fixed:** Liked songs calls YouTube's order "Recently liked", but on this account the newest like comes last. The page and its Play button therefore start with the oldest likes.
+- **Wrong, not fixed:** the number on the Subscribe button stays as it was until the page is read again.
+- **Seen in the code, not tried:** a like from the phone's player does not mark the library lists as out of date (`LocalEngine.rate` leaves `LibraryActions.version` alone), so Liked songs can miss it for up to 30 seconds.
+- **Not tried:** dislike, saving a playlist, liking from a song's menu, and the same actions while the PC plays.
