@@ -19,7 +19,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.foundation.layout.width
+import dev.thathunky.meteora.ui.components.ControlForm
+import dev.thathunky.meteora.ui.components.LocalControlForm
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -425,54 +434,48 @@ private fun FullPlayer(
                 else Modifier.background(scheme.surface),
             )
             .pointerInput(Unit) {
+                var up = 0f
                 detectVerticalDragGestures(
+                    onDragStart = { up = 0f },
                     onDragEnd = {
                         // On collapse the offset stays, so the player leaves from where the finger let go.
-                        if (dragDown.value > with(density) { 160.dp.toPx() }) onCollapse()
+                        if (up > 80.dp.toPx() && dragDown.value <= 0f) showQueue = true
+                        else if (dragDown.value > with(density) { 160.dp.toPx() }) onCollapse()
                         else scope.launch { dragDown.animateTo(0f, settle) }
                     },
                     onDragCancel = { scope.launch { dragDown.animateTo(0f, settle) } },
                     // Clamped as it accumulates: dragging up first must not eat the drag back down.
-                    onVerticalDrag = { _, d -> scope.launch { dragDown.snapTo((dragDown.value + d).coerceAtLeast(0f)) } },
+                    onVerticalDrag = { _, d ->
+                        // Back down again takes it back: only a drag that ends upwards opens the queue.
+                        up = (up - d).coerceAtLeast(0f)
+                        scope.launch { dragDown.snapTo((dragDown.value + d).coerceAtLeast(0f)) }
+                    },
                 )
             },
     ) {
         // Not inside a Surface, so set the content color ourselves (otherwise text is black).
         CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
-        Column(
-            // The bars and the cutout on every side: in landscape a cutout or a side navigation bar is horizontal.
-            // Not the keyboard, which may still be closing after Search.
-            Modifier.fillMaxSize()
-                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.systemBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout))
-                .padding(horizontal = look.screenPadding + 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // The chip gets what the buttons leave and ellipsizes, so a long PC name (or the
-            // Ukrainian label) cannot push the queue and More buttons off the row. In Terminal,
-            // "[ lyrics ]" and "[ queue ]" left the chip about 44 dp on a 360 dp phone: they turn
-            // into icons when the chip would get less than 120 dp.
+        // Which goes where, and why: docs/now-playing-layout.md.
+        val top: @Composable () -> Unit = {
+            // The chip gets what the button leaves and ellipsizes a long PC name.
             ActionRow(
                 listOf(
                     RowAction(compactable = false) {
                         MIconButton(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.action_collapse), onClick = onCollapse)
                     },
                     RowAction(weight = 1f, minWidth = 120.dp) { TargetChip(connection, vm) },
-                    RowAction(priority = 2) { LyricsButton(onClick = { showLyrics = true }) },
-                    RowAction(priority = 1) {
-                        MIconButton(
-                            Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.queue),
-                            onClick = { showQueue = true }, text = stringResource(R.string.queue),
-                        )
-                    },
-                    RowAction(compactable = false) { TrackMenu(track, links) },
+                    // As wide as the arrow, so the chip is centred on the screen.
+                    RowAction(compactable = false) { Spacer(Modifier.size(48.dp)) },
                 ),
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 arrangement = Arrangement.Start,
                 wrap = false,
             )
-
-            Spacer(Modifier.height(16.dp))
-            SongVideoSwitch()
+            // With the device it belongs to, far from the home gesture. On the phone the hardware
+            // keys and the system slider already set the volume; for the PC the keys work too.
+            if (connection != ConnectionState.Local) VolumeRow(s, vm)
+        }
+        val art: @Composable (Modifier) -> Unit = { modifier ->
             val morphProgress = animateFloatAsState(
                 if (s.trackState == TrackState.Playing) 1f else 0f,
                 MaterialTheme.motionScheme.slowSpatialSpec(),
@@ -501,9 +504,7 @@ private fun FullPlayer(
                 val p = m.measure(Constraints.fixed(w.coerceAtLeast(0), h.coerceAtLeast(0)))
                 layout(p.width, p.height) { p.place(0, 0) }
             }
-            // The art takes the space the controls leave, so it shrinks on short or landscape
-            // screens instead of pushing the controls off the bottom.
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(modifier, contentAlignment = Alignment.Center) {
                 ArtworkFrame(
                     track.artworkUrl,
                     ArtKind.Player,
@@ -517,53 +518,43 @@ private fun FullPlayer(
                 )
                 VideoPanel(slot)
             }
-
-            Spacer(Modifier.height(28.dp))
-            Column(Modifier.fillMaxWidth().sharedBounds(rememberSharedContentState("title"), anim)) {
-                Text(
-                    track.title,
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee(),
-                )
-                ArtistAlbumLine(track, links)
+        }
+        val controls: @Composable (wide: Boolean) -> Unit = { wide ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).sharedBounds(rememberSharedContentState("title"), anim)) {
+                    Text(
+                        track.title,
+                        style = MaterialTheme.typography.headlineMediumEmphasized,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                    ArtistAlbumLine(track, links)
+                }
+                Spacer(Modifier.width(8.dp))
+                // Icons in Terminal too: beside the title its words would leave no room for it.
+                CompositionLocalProvider(LocalControlForm provides ControlForm.Compact) {
+                    MIconToggle(
+                        checked = track.like == LikeStatus.Dislike,
+                        onCheckedChange = { vm.toggleDislike() },
+                        icon = Icons.Outlined.ThumbDown,
+                        checkedIcon = Icons.Filled.ThumbDown,
+                        contentDescription = stringResource(R.string.dislike),
+                        text = stringResource(R.string.dislike),
+                    )
+                    MIconToggle(
+                        checked = track.like == LikeStatus.Like,
+                        onCheckedChange = {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            vm.toggleLike()
+                        },
+                        icon = Icons.Outlined.ThumbUp,
+                        checkedIcon = Icons.Filled.ThumbUp,
+                        contentDescription = stringResource(R.string.like),
+                        text = stringResource(R.string.like),
+                    )
+                }
             }
-
-            Spacer(Modifier.height(12.dp))
-            // "[ завантажити ] [ не подобається ] [ подобається ]" is about 410 dp in Terminal:
-            // Download, then Dislike, turn into icons when the words do not fit.
-            ActionRow(
-                listOf(
-                    RowAction(priority = 2) { dev.thathunky.meteora.ui.downloads.TrackDownloadButton(track) },
-                    RowAction(priority = 1) {
-                        MIconToggle(
-                            checked = track.like == LikeStatus.Dislike,
-                            onCheckedChange = { vm.toggleDislike() },
-                            icon = Icons.Outlined.ThumbDown,
-                            checkedIcon = Icons.Filled.ThumbDown,
-                            contentDescription = stringResource(R.string.dislike),
-                            text = stringResource(R.string.dislike),
-                        )
-                    },
-                    RowAction(priority = 0) {
-                        MIconToggle(
-                            checked = track.like == LikeStatus.Like,
-                            onCheckedChange = {
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                vm.toggleLike()
-                            },
-                            icon = Icons.Outlined.ThumbUp,
-                            checkedIcon = Icons.Filled.ThumbUp,
-                            contentDescription = stringResource(R.string.like),
-                            text = stringResource(R.string.like),
-                        )
-                    },
-                ),
-                Modifier.fillMaxWidth(),
-                arrangement = Arrangement.End,
-                wrap = false,
-            )
-
+            Spacer(Modifier.height(if (wide) 4.dp else 12.dp))
             SeekBar(s, vm)
 
             // 8, not 12: the seek bar's 48 dp touch area already leaves room under its times.
@@ -571,7 +562,7 @@ private fun FullPlayer(
             // Shuffle and repeat keep their icons in Terminal too: their words would not fit the row.
             // Previous and Next are words where they fit ("[ previous ]" alone is 106 dp) and
             // icons, both together, where they do not. On one line whatever happens.
-            val side = if (look.textControls) Modifier.height(56.dp) else Modifier.size(64.dp)
+            val side = if (look.textControls) Modifier.height(56.dp) else Modifier.size(if (wide) 56.dp else 64.dp)
             ActionRow(
                 listOf(
                     RowAction(priority = 2, compactable = false) {
@@ -596,7 +587,7 @@ private fun FullPlayer(
                             kind = IconKind.Filled,
                             text = if (s.isPlaying) "‖" else "▶",
                             iconSize = 40.dp,
-                            modifier = if (look.textControls) Modifier.height(56.dp) else Modifier.size(width = 112.dp, height = 80.dp),
+                            modifier = if (look.textControls) Modifier.height(56.dp) else Modifier.size(width = if (wide) 88.dp else 112.dp, height = if (wide) 64.dp else 80.dp),
                         )
                     },
                     RowAction(priority = 1) {
@@ -619,10 +610,60 @@ private fun FullPlayer(
                 wrap = false,
             )
 
-            Spacer(Modifier.height(12.dp))
-            // On the phone the hardware keys and system slider already set the volume.
-            if (connection != ConnectionState.Local) VolumeRow(s, vm)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (wide) 8.dp else 16.dp))
+            // Under the thumb, and only things to tap: a drag this low belongs to the system.
+            // In Terminal the words that do not fit turn into icons, Queue last.
+            ActionRow(
+                listOf(
+                    RowAction(priority = 2) { dev.thathunky.meteora.ui.downloads.TrackDownloadButton(track) },
+                    RowAction(priority = 1) { LyricsButton(onClick = { showLyrics = true }) },
+                    RowAction(priority = 0) {
+                        MIconButton(
+                            Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.queue),
+                            onClick = { showQueue = true }, text = stringResource(R.string.queue),
+                        )
+                    },
+                    RowAction(compactable = false) { TrackMenu(track, links) },
+                ),
+                Modifier.fillMaxWidth(),
+                arrangement = Arrangement.SpaceBetween,
+                wrap = false,
+            )
+        }
+        BoxWithConstraints(
+            // The bars and the cutout on every side: in landscape a cutout or a side navigation bar is horizontal.
+            // At the bottom also the gesture area, which can be taller than the bar drawn in it.
+            // Not the keyboard, which may still be closing after Search.
+            Modifier.fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                        .union(WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom)),
+                )
+                .padding(horizontal = look.screenPadding + 8.dp),
+        ) {
+            if (maxWidth > maxHeight && maxHeight < 560.dp) {
+                // A phone on its side: one column of controls is taller than the screen.
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        top()
+                        SongVideoSwitch()
+                        art(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp))
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) { controls(true) }
+                }
+            } else {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    top()
+                    Spacer(Modifier.height(8.dp))
+                    SongVideoSwitch()
+                    // The art takes the space the controls leave, so it shrinks on short screens
+                    // instead of pushing the controls off the bottom.
+                    art(Modifier.weight(1f).fillMaxWidth())
+                    Spacer(Modifier.height(24.dp))
+                    controls(false)
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
         }
         }
         FullscreenVideo(s, vm)
@@ -762,6 +803,8 @@ private fun SeekBar(s: PlaybackState, vm: PlayerViewModel) {
                 .fillMaxWidth()
                 // 48 dp: the touch target; the bar is drawn smaller in the middle.
                 .height(48.dp)
+                // Dragging back to the start must not turn into the system's Back.
+                .systemGestureExclusion()
                 .clearAndSetSemantics {
                     contentDescription = seekLabel
                     stateDescription = seekState
@@ -827,7 +870,7 @@ private fun VolumeRow(s: PlaybackState, vm: PlayerViewModel) {
             value = (override ?: s.volume).toFloat(),
             onValueChange = { vm.setVolume(it.roundToInt()) },
             valueRange = 0f..100f,
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = volumeLabel },
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).systemGestureExclusion().semantics { contentDescription = volumeLabel },
         )
         Icon(Icons.Outlined.VolumeUp, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

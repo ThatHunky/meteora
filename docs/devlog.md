@@ -723,3 +723,7 @@ Plan: [page-controls-plan.md](page-controls-plan.md).
 - A change shows at once and goes back with a message if YouTube refuses; signed out nothing is sent.
 - **Checked:** unit tests; and once live, signed out: artist Shuffle and Radio return queues, and More returns 150 songs, 15 albums, 29 singles and 87 videos.
 - **Not checked:** every call that changes the account, the four Library lists, the signed-in row toggles (all from memory, see the plan), and how any of it looks on a phone.
+
+### Now Playing rearranged (2026-12-26)
+
+Review and reasons: [now-playing-layout.md](now-playing-layout.md). The PC's volume moved from the bottom edge to under the device chip; Download, Lyrics, Queue and ⋮ moved from the top corner to a row under the transport; swiping up opens the queue; Like and Dislike sit beside the title; landscape has its own two-column layout.
