@@ -67,7 +67,8 @@ class MainActivity : AppCompatActivity() {
             val pureBlack by appearance.pureBlack.collectAsStateWithLifecycle()
             val artworkShape by appearance.artworkShape.collectAsStateWithLifecycle()
             val lookOverride by appearance.look.collectAsStateWithLifecycle()
-            val theme = themeById(themeId)
+            val custom by appearance.custom.collectAsStateWithLifecycle()
+            val theme = themeById(themeId, custom)
             val dark = isDark(theme, mode, isSystemInDarkTheme())
             // Bar icons follow the app's theme: a dark theme on a light phone needs light icons.
             LaunchedEffect(dark) {

@@ -48,6 +48,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ui.theme.Look
 import dev.thathunky.meteora.ui.theme.LookId
+import dev.thathunky.meteora.ui.theme.Looks
 import dev.thathunky.meteora.ui.theme.NavStyle
 import dev.thathunky.meteora.ui.theme.SurfaceStyle
 
@@ -61,7 +62,13 @@ import dev.thathunky.meteora.ui.theme.SurfaceStyle
 fun dockColor(): Color =
     if (LocalLook.current.surface == SurfaceStyle.Tonal) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
 
-fun dockCorner(look: Look): Dp = when (look.id) {
+fun dockCorner(look: Look): Dp = when {
+    // A theme with corners of its own.
+    look.cornerMedium != Looks.of(look.id).cornerMedium -> look.cornerMedium
+    else -> lookDockCorner(look.id)
+}
+
+private fun lookDockCorner(id: LookId): Dp = when (id) {
     LookId.Expressive -> 20.dp
     LookId.Terminal -> 0.dp
     LookId.Flat -> 8.dp

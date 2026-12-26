@@ -142,8 +142,11 @@ object Looks {
 
 val LocalLook = staticCompositionLocalOf { Looks.Expressive }
 
-/** The look in force: the Style override if one is set, else the theme's own. */
-fun effectiveLook(theme: AppTheme, override: LookId?): Look = Looks.of(override ?: theme.look)
+/** The look in force: the Style override if one is set, else the theme's own with its adjustments. */
+fun effectiveLook(theme: AppTheme, override: LookId?): Look {
+    val tweaks = (theme as? AppTheme.Fixed)?.tweaks
+    return if (override != null || tweaks == null) Looks.of(override ?: theme.look) else Looks.of(theme.look).with(tweaks)
+}
 
 val JetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
@@ -180,7 +183,15 @@ private fun Typography.mapAll(f: (TextStyle, isTitle: Boolean, isLabel: Boolean)
 
 private fun TextUnit.plus(d: Float): TextUnit = if (isSpecified) (value + d).sp else this
 
-fun typographyFor(look: Look): Typography = when (look.id) {
+fun typographyFor(look: Look): Typography {
+    val own = lookTypography(look.id)
+    if (look.typeface == Looks.of(look.id).typeface) return own
+    return own.mapAll { s, title, _ ->
+        s.font(if (look.typeface == Typeface.SerifTitles && !title) FontFamily.Default else titleFontFor(look.typeface))
+    }
+}
+
+private fun lookTypography(id: LookId): Typography = when (id) {
     // Untouched, so the Expressive look is exactly the app as it was.
     LookId.Expressive -> base
     // Mono glyphs are wide: a step smaller keeps titles and rows on one line.
@@ -224,8 +235,8 @@ fun typographyFor(look: Look): Typography = when (look.id) {
 
 private val defaultShapes = Shapes()
 
-fun shapesFor(look: Look): Shapes = when (look.id) {
-    LookId.Expressive -> defaultShapes
+fun shapesFor(look: Look): Shapes = when {
+    look.id == LookId.Expressive && look.cornerMedium == Looks.Expressive.cornerMedium -> defaultShapes
     else -> {
         fun r(d: Dp) = RoundedCornerShape(d)
         val s = look.cornerSmall

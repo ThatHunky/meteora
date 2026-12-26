@@ -766,3 +766,11 @@ The owner signed in on the OP7T and agreed to a private test playlist, deleted a
 - **A mistake while testing:** a scripted tap meant for something else hit a row of the open save sheet and put one song into one of the owner's own playlists. Reported to the owner, and removed again with their yes. Taps on a signed-in account go by label, after checking what is on the screen, never by position.
 - **Checked:** 375 unit tests pass (2 new). The edit and delete fixes were seen on the phone.
 - **Not checked:** the other looks, Ukrainian and a large font on the new screens; New playlist from Library; Public; saving another playlist whole; TalkBack.
+
+### Your own themes (2026-12-26)
+
+Slice I, plan in `custom-themes-plan.md`. Settings → Appearance can make, edit, export, import and delete themes: eight colours, a style to start from, and its font, corners, outline, shadow and gradient. A theme file is JSON, read as untrusted.
+
+- **Checked:** 385 unit tests pass (10 new). On the OP7T: a new theme from Album art, a changed accent, save, restart, export to Download, delete (back to Album art), import, changed corners seen on Home, the question when leaving with changes.
+- **Fixed on the way:** the row of theme cards stayed where it was after saving, with the new card out of sight; it scrolls to it now.
+- **Not checked:** Ukrainian, landscape, large font and TalkBack on the editor; a light theme.

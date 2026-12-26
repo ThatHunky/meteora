@@ -42,6 +42,7 @@ import dev.thathunky.meteora.ui.theme.LocalArtworkShape
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ui.theme.Look
 import dev.thathunky.meteora.ui.theme.LookId
+import dev.thathunky.meteora.ui.theme.Looks
 import dev.thathunky.meteora.ui.theme.PauseArt
 
 /** Where a cover is shown; each place has its own size and so its own corner. */
@@ -57,7 +58,14 @@ fun artworkShape(kind: ArtKind, current: Boolean = false): Shape {
 
 // Composable because MaterialShapes' toShape() is.
 @Composable
-private fun shapeFor(look: Look, kind: ArtKind, scalloped: Boolean, current: Boolean): Shape = when (look.id) {
+private fun shapeFor(look: Look, kind: ArtKind, scalloped: Boolean, current: Boolean): Shape = when {
+    // A theme with corners of its own: covers follow them in every look.
+    look.cornerMedium != Looks.of(look.id).cornerMedium -> tokenShape(look, kind, scalloped, current)
+    else -> lookShape(look, kind, scalloped, current)
+}
+
+@Composable
+private fun lookShape(look: Look, kind: ArtKind, scalloped: Boolean, current: Boolean): Shape = when (look.id) {
     // Exactly the shapes the app had before looks.
     LookId.Expressive -> when (kind) {
         ArtKind.Song -> RoundedCornerShape(10.dp)
@@ -78,14 +86,17 @@ private fun shapeFor(look: Look, kind: ArtKind, scalloped: Boolean, current: Boo
     }
     LookId.Retro -> RoundedCornerShape(2.dp)
     // From the look's tokens, so Soft's corners follow them.
-    LookId.Soft -> when (kind) {
-        ArtKind.Artist -> CircleShape
-        ArtKind.Album, ArtKind.Mini -> if (scalloped) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(look.cornerSmall)
-        ArtKind.Hero -> if (scalloped) MaterialShapes.Cookie12Sided.toShape() else RoundedCornerShape(look.cornerLarge)
-        ArtKind.Card, ArtKind.Player -> RoundedCornerShape(look.cornerLarge)
-        ArtKind.Queue -> RoundedCornerShape(if (current) look.cornerMedium else look.cornerSmall)
-        else -> RoundedCornerShape(look.cornerSmall)
-    }
+    LookId.Soft -> tokenShape(look, kind, scalloped, current)
+}
+
+@Composable
+private fun tokenShape(look: Look, kind: ArtKind, scalloped: Boolean, current: Boolean): Shape = when (kind) {
+    ArtKind.Artist -> CircleShape
+    ArtKind.Album, ArtKind.Mini -> if (scalloped) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(look.cornerSmall)
+    ArtKind.Hero -> if (scalloped) MaterialShapes.Cookie12Sided.toShape() else RoundedCornerShape(look.cornerLarge)
+    ArtKind.Card, ArtKind.Player -> RoundedCornerShape(look.cornerLarge)
+    ArtKind.Queue -> RoundedCornerShape(if (current) look.cornerMedium else look.cornerSmall)
+    else -> RoundedCornerShape(look.cornerSmall)
 }
 
 /**

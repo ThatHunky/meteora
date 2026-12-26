@@ -141,8 +141,8 @@ private fun SettingsPage(title: Int, onBack: () -> Unit, bottomPadding: Dp, cont
 }
 
 @Composable
-fun AppearanceSettingsScreen(onBack: () -> Unit, bottomPadding: Dp) =
-    SettingsPage(R.string.appearance_title, onBack, bottomPadding) { AppearanceSection() }
+fun AppearanceSettingsScreen(onBack: () -> Unit, onEditTheme: (String?) -> Unit, bottomPadding: Dp) =
+    SettingsPage(R.string.appearance_title, onBack, bottomPadding) { AppearanceSection(onEditTheme) }
 
 @androidx.media3.common.util.UnstableApi
 @Composable

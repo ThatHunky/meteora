@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 // Pure, so a stored value from an older or newer build can be tested without Android.
-fun parseThemeId(stored: String?): String = AllThemes.firstOrNull { it.id == stored }?.id ?: AppTheme.Album.id
+fun parseThemeId(stored: String?, custom: List<AppTheme.Fixed> = emptyList()): String = themeById(stored.orEmpty(), custom).id
 fun parseThemeMode(stored: String?): ThemeMode = ThemeMode.entries.firstOrNull { it.name == stored } ?: ThemeMode.System
 fun parseArtworkShape(stored: String?): ArtworkShape = ArtworkShape.entries.firstOrNull { it.name == stored } ?: ArtworkShape.Rounded
 /** null = the theme's own look. Stored as "" for that, so unknown values mean the same. */
@@ -20,7 +20,11 @@ fun parseLookOverride(stored: String?): LookId? = LookId.entries.firstOrNull { i
 class ThemeStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
 
-    private val _themeId = MutableStateFlow(parseThemeId(prefs.getString(KEY_THEME, null)))
+    private val _custom = MutableStateFlow(decodeThemes(prefs.getString(KEY_CUSTOM, null)))
+    /** The owner's own themes, oldest first. */
+    val custom: StateFlow<List<AppTheme.Fixed>> = _custom.asStateFlow()
+
+    private val _themeId = MutableStateFlow(parseThemeId(prefs.getString(KEY_THEME, null), _custom.value))
     val themeId: StateFlow<String> = _themeId.asStateFlow()
 
     private val _mode = MutableStateFlow(parseThemeMode(prefs.getString(KEY_MODE, null)))
@@ -41,9 +45,28 @@ class ThemeStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     fun setThemeId(id: String) {
-        val v = parseThemeId(id)
+        val v = parseThemeId(id, _custom.value)
         _themeId.value = v
         prefs.edit().putString(KEY_THEME, v).apply()
+    }
+
+    /** Adds [t], or puts it in place of the one with its id, and shows it. */
+    fun saveCustom(t: AppTheme.Fixed) {
+        val old = _custom.value
+        store(if (old.any { it.id == t.id }) old.map { if (it.id == t.id) t else it } else old + t)
+        setThemeId(t.id)
+        // A Style chosen earlier would hide the one this theme was made with.
+        setLook(null)
+    }
+
+    fun deleteCustom(id: String) {
+        if (_themeId.value == id) setThemeId(AppTheme.Album.id)
+        store(_custom.value.filterNot { it.id == id })
+    }
+
+    private fun store(list: List<AppTheme.Fixed>) {
+        _custom.value = list
+        prefs.edit().putString(KEY_CUSTOM, encodeThemes(list)).apply()
     }
 
     fun setMode(m: ThemeMode) {
@@ -67,5 +90,6 @@ class ThemeStore @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_PURE_BLACK = "pure_black"
         const val KEY_ARTWORK = "artwork_shape"
         const val KEY_LOOK = "look"
+        const val KEY_CUSTOM = "custom_themes"
     }
 }

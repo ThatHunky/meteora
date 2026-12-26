@@ -73,6 +73,8 @@ sealed interface AppTheme {
         val palette: Palette,
         override val look: LookId,
         val author: String? = null,
+        /** Only on the owner's own themes ([isCustom]). */
+        val tweaks: LookTweaks? = null,
     ) : AppTheme
 }
 
@@ -200,7 +202,8 @@ val FixedThemes: List<AppTheme.Fixed> = listOf(
 
 val AllThemes: List<AppTheme> = listOf(AppTheme.Album, AppTheme.System, AppTheme.Meteora) + FixedThemes
 
-fun themeById(id: String): AppTheme = AllThemes.firstOrNull { it.id == id } ?: AppTheme.Album
+fun themeById(id: String, custom: List<AppTheme.Fixed> = emptyList()): AppTheme =
+    AllThemes.firstOrNull { it.id == id } ?: custom.firstOrNull { it.id == id } ?: AppTheme.Album
 
 /** Fixed themes are the mode they were made for; dynamic ones follow [mode]. */
 fun isDark(theme: AppTheme, mode: ThemeMode, systemDark: Boolean): Boolean = when (theme) {

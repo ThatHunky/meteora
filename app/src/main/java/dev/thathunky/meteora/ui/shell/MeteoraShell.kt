@@ -222,7 +222,8 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         entry<ShelfRoute> { r -> ShelfScreen(r.browseId, r.params, r.title, opener, longPress, contentBottom) }
         entry<ArtistRoute> { r -> ArtistScreen(r.browseId, opener, longPress, openMore, contentBottom) }
         entry<SettingsRoute> { SettingsScreen(vm, push, contentBottom) }
-        entry<SettingsAppearanceRoute> { AppearanceSettingsScreen(goBack, contentBottom) }
+        entry<SettingsAppearanceRoute> { AppearanceSettingsScreen(goBack, onEditTheme = { push(ThemeEditorRoute(it)) }, contentBottom) }
+        entry<ThemeEditorRoute> { r -> dev.thathunky.meteora.ui.settings.ThemeEditorScreen(r.themeId, onDone = { leave(r) }, contentBottom) }
         entry<SettingsPlaybackRoute> { PlaybackSettingsScreen(vm, goBack, contentBottom) }
         entry<SettingsAccountRoute> { AccountSettingsScreen(vm, push, goBack, contentBottom) }
         entry<SettingsPcRoute> { PcSettingsScreen(vm, push, goBack, contentBottom) }

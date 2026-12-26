@@ -35,6 +35,9 @@ import kotlinx.serialization.Serializable
 // Settings sub-screens, pushed over SettingsRoute so Settings stays the selected tab.
 @Serializable data object SettingsAppearanceRoute : Route
 
+/** [themeId]: one of the owner's themes; null makes a new one from the theme in use. */
+@Serializable data class ThemeEditorRoute(val themeId: String?) : Route
+
 @Serializable data object SettingsPlaybackRoute : Route
 
 @Serializable data object SettingsAccountRoute : Route

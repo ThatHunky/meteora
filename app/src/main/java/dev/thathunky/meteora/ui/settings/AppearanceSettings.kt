@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,22 +95,27 @@ class AppearanceViewModel @Inject constructor(private val store: ThemeStore) : V
     val pureBlack: StateFlow<Boolean> = store.pureBlack
     val artworkShape: StateFlow<ArtworkShape> = store.artworkShape
     val look: StateFlow<LookId?> = store.look
+    val custom: StateFlow<List<AppTheme.Fixed>> = store.custom
 
     fun setTheme(id: String) = store.setThemeId(id)
     fun setMode(m: ThemeMode) = store.setMode(m)
     fun setPureBlack(on: Boolean) = store.setPureBlack(on)
     fun setArtworkShape(s: ArtworkShape) = store.setArtworkShape(s)
     fun setLook(l: LookId?) = store.setLook(l)
+    fun saveTheme(t: AppTheme.Fixed) = store.saveCustom(t)
+    fun deleteTheme(id: String) = store.deleteCustom(id)
 }
 
 @Composable
-fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
+fun AppearanceSection(onEditTheme: (String?) -> Unit, vm: AppearanceViewModel = hiltViewModel()) {
     val themeId by vm.themeId.collectAsStateWithLifecycle()
     val mode by vm.mode.collectAsStateWithLifecycle()
     val pureBlack by vm.pureBlack.collectAsStateWithLifecycle()
     val artwork by vm.artworkShape.collectAsStateWithLifecycle()
     val lookOverride by vm.look.collectAsStateWithLifecycle()
-    val theme = themeById(themeId)
+    val custom by vm.custom.collectAsStateWithLifecycle()
+    val theme = themeById(themeId, custom)
+    val all = AllThemes + custom
     val systemDark = isSystemInDarkTheme()
     val fixed = theme is AppTheme.Fixed
     val look = effectiveLook(theme, lookOverride)
@@ -119,7 +125,15 @@ fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingsGroupTitle(stringResource(R.string.appearance_theme), first = true)
         // Opens on the chosen theme (one card before it shows too), so it is never off-screen.
-        val cards = rememberLazyListState(initialFirstVisibleItemIndex = (AllThemes.indexOfFirst { it.id == theme.id } - 1).coerceAtLeast(0))
+        val cards = rememberLazyListState(initialFirstVisibleItemIndex = (all.indexOfFirst { it.id == theme.id } - 1).coerceAtLeast(0))
+        // A theme just made, imported or fallen back to may be off the side.
+        LaunchedEffect(theme.id, all.size) {
+            val i = all.indexOfFirst { it.id == theme.id }
+            val seen = cards.layoutInfo.visibleItemsInfo
+            if (seen.isNotEmpty() && seen.none { it.index == i && it.offset >= 0 && it.offset + it.size <= cards.layoutInfo.viewportEndOffset }) {
+                cards.animateScrollToItem((i - 1).coerceAtLeast(0))
+            }
+        }
         // Edge to edge, with the screen padding as content padding: cards run off the side of the
         // screen, and the end fades while more are left, so it reads as a row that scrolls.
         LazyRow(
@@ -128,12 +142,13 @@ fun AppearanceSection(vm: AppearanceViewModel = hiltViewModel()) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.bleed(gutter).fadeEnd(cards, 48.dp),
         ) {
-            items(AllThemes, key = { it.id }) { t ->
+            items(all, key = { it.id }) { t ->
                 ThemeCard(t, effectiveLook(t, lookOverride), selected = t.id == theme.id, mode = mode, pureBlack = pureBlack, systemDark = systemDark) {
                     vm.setTheme(t.id)
                 }
             }
         }
+        OwnThemeActions(theme, vm, onEditTheme)
         SettingsGroupTitle(stringResource(R.string.appearance_style))
         StyleRow(lookOverride, vm::setLook)
         SettingsGroupTitle(stringResource(R.string.appearance_mode))
@@ -201,7 +216,8 @@ fun SettingsSwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
 fun currentAppearanceSummary(vm: AppearanceViewModel = hiltViewModel()): String {
     val id by vm.themeId.collectAsStateWithLifecycle()
     val override by vm.look.collectAsStateWithLifecycle()
-    val theme = themeById(id)
+    val custom by vm.custom.collectAsStateWithLifecycle()
+    val theme = themeById(id, custom)
     return themeName(theme) + " · " + stringResource(lookName(effectiveLook(theme, override).id))
 }
 
@@ -234,13 +250,6 @@ private fun Modifier.fadeEnd(state: LazyListState, width: Dp): Modifier =
 fun themeName(t: AppTheme): String = when (t) {
     is AppTheme.Fixed -> t.name
     is AppTheme.Dynamic -> t.nameRes?.let { stringResource(it) } ?: "Meteora"
-}
-
-/** The current theme's name, for the Settings list. */
-@Composable
-fun currentThemeName(vm: AppearanceViewModel = hiltViewModel()): String {
-    val id by vm.themeId.collectAsStateWithLifecycle()
-    return themeName(themeById(id))
 }
 
 fun lookName(id: LookId?): Int = when (id) {
