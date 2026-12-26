@@ -944,3 +944,10 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **A correction:** the mute *key* never crashed the app. Android drops it for a remote player. Only an app that mutes Meteora through Media3 reached that code, and that was not tried. Alpha 5's release notes name the key.
 - **The VPS runs the new receiver:** 11 tests there; through the public address a report with a control code is refused and a good one stored. The test row is removed. The old file is kept beside it as `reports.py.bak-alpha4`.
 - **Not checked:** the real YTMDesktop, the crash on leaving the pairing page, two PCs in the search, the widget, being signed out, a second account.
+
+### The widget on a home screen, and what better ones could be (2026-12-27)
+
+- **Checked on the OP7T** (Android 15, phone as the target): the widget goes from "Nothing playing" to the song and its cover; pause and play on it work and the cover stays still (no change in any frame of a 9-second screen recording); next works; after the queue had ended, its play button started the song over. The widget and the test download are removed again.
+- **Weak points seen:** four columns wide on a five-column home screen, the title has room for about six letters; the preview in the launcher's widget list is empty, without a title or cover; a video's wide picture fills only the upper half of the cover.
+- **Not checked:** previous, tapping the widget to open the app, and the widget with a PC.
+- **Studied, nothing built:** a larger player (like, progress, phone or PC), up next, quick starts, and lyrics. The queue, lyrics and playable items are all in the app already (`PlaybackState.queue`, `LyricsRepository`, `MediaTree.play`), and minSdk 31 has scrolling lists and size-dependent layouts for widgets without a new library.
