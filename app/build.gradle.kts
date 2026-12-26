@@ -19,9 +19,9 @@ android {
         minSdk = 31
         targetSdk = 36
         // One more for every published build: the updater installs only a higher versionCode.
-        versionCode = 4
+        versionCode = 5
         // Must stay valid semver: YTMDesktop validates appVersion at pairing. The release tag is v + this.
-        versionName = "0.1.0-alpha.4"
+        versionName = "0.1.0-alpha.5"
         // Where opt-in reports go. -PreportUrl=http://127.0.0.1:8799/v1/report sends a debug build's to a local server/reports.
         buildConfigField("String", "REPORT_URL", "\"${providers.gradleProperty("reportUrl").getOrElse("https://meteora.dobrovolskyi.com.ua/v1/report")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
