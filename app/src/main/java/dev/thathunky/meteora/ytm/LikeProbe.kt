@@ -19,6 +19,21 @@ object LikeProbe {
      * and "Don't recommend artist"; this logs each menu entry's renderer, icon and endpoint kinds
      * with counts. No titles, ids or tokens.
      */
+    /** What a page is built of: renderer names and how many, never what is in them. */
+    suspend fun shape(ytm: YtmClient, browseId: String) {
+        val root = runCatching { ytm.browse(browseId) }.getOrElse { Log.i(TAG, "shape failed: $it"); return }
+        val counts = java.util.TreeMap<String, Int>()
+        fun walk(e: kotlinx.serialization.json.JsonElement, path: String) {
+            when (e) {
+                is JsonObject -> e.forEach { (k, v) -> if (k.endsWith("Renderer")) counts.merge("$path>${k.removeSuffix("Renderer")} ${(v as? JsonObject)?.keys}", 1, Int::plus); walk(v, if (k.endsWith("Renderer")) "$path>${k.removeSuffix("Renderer")}" else path) }
+                is JsonArray -> e.forEach { walk(it, path) }
+                else -> Unit
+            }
+        }
+        walk(root, "")
+        counts.forEach { (k, n) -> Log.i(TAG, "shape x$n $k".take(900)) }
+    }
+
     suspend fun menus(ytm: YtmClient, queueOf: String?) {
         val root = runCatching { if (queueOf != null) ytm.nextRaw(queueOf, null) else ytm.browse("FEmusic_home") }
             .getOrElse { Log.i(TAG, "menus failed: $it"); return }

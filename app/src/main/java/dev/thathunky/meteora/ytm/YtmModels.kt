@@ -141,8 +141,38 @@ data class BrowsePage(
     val shelves: List<Shelf>,
     val chips: List<PageChip> = emptyList(),
     val next: PageToken? = null,
+    /** What YouTube writes on a page with nothing on it. */
+    val message: String? = null,
 ) {
     operator fun plus(more: BrowsePage) = copy(shelves = shelves + more.shelves, next = more.next)
+}
+
+/** One comment. [replies] is the token its replies are asked with; [level] is 0 for a comment, more for replies. */
+data class Comment(
+    val id: String,
+    val author: String,
+    val photo: String?,
+    val text: String,
+    val time: String,
+    /** As YouTube writes them: "1.2K"; empty for none. */
+    val likes: String,
+    val replyCount: String,
+    val byCreator: Boolean = false,
+    val level: Int = 0,
+    val replies: String? = null,
+)
+
+data class CommentPage(
+    /** "47,903 Comments", in the account's language. */
+    val count: String? = null,
+    /** "Top", "Newest" and the token each is asked with; the shown one is [Sort.selected]. */
+    val sorts: List<Sort> = emptyList(),
+    val comments: List<Comment> = emptyList(),
+    val next: String? = null,
+) {
+    data class Sort(val title: String, val token: String, val selected: Boolean)
+
+    operator fun plus(more: CommentPage) = copy(comments = (comments + more.comments).distinctBy { it.id }, next = more.next)
 }
 
 /** "Written by" and who: one part of a song's credits. */

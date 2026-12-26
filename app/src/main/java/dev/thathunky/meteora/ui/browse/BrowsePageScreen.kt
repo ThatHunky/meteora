@@ -123,7 +123,7 @@ fun BrowsePageScreen(
                 // The history shows what was played, hidden artists too.
                 val shelves = if (rows) kept else dev.thathunky.meteora.ui.filter.rememberFilteredShelves(kept)
                 if (shelves.isEmpty() && page.next == null) {
-                    MessageState(stringResource(R.string.empty_library_section), action = stringResource(R.string.action_try_again) to { vm.reload() }, bottomPadding = bottomPadding)
+                    MessageState(page.message ?: stringResource(R.string.empty_library_section), action = stringResource(R.string.action_try_again) to { vm.reload() }, bottomPadding = bottomPadding)
                     return@Loaded
                 }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {

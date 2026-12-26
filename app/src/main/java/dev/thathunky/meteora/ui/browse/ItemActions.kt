@@ -26,6 +26,7 @@ sealed interface ItemAction {
     data object EditPlaylist : ItemAction
     data object DeletePlaylist : ItemAction
     data object Credits : ItemAction
+    data object Comments : ItemAction
     data object EpisodeDetails : ItemAction
     data object GoToShow : ItemAction
     data object RemoveFromHistory : ItemAction
@@ -67,6 +68,7 @@ fun itemActions(item: MusicItem, downloaded: Boolean = false, marks: ItemMarks =
         if (item.artists.any { it.browseId != null }) add(ItemAction.GoToArtist)
         if (item.episode?.show?.browseId != null) add(ItemAction.GoToShow)
         if (item.episode?.description != null) add(ItemAction.EpisodeDetails)
+        add(ItemAction.Comments)
         // Music videos and uploads by others have none.
         if (!item.isVideo) add(ItemAction.Credits)
         add(ItemAction.Share)

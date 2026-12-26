@@ -577,4 +577,14 @@
     <string name="captions_in">Captions: %1$s</string>
     <string name="widget_nothing">Nothing playing</string>
     <string name="widget_description">What plays, on the phone or the PC, with play, next and previous</string>
+
+    <!-- Comments and activity (docs/comments-plan.md) -->
+    <string name="action_comments">Comments</string>
+    <string name="comments_none">No comments here</string>
+    <string name="comments_replies">Replies: %1$s</string>
+    <string name="comments_hide_replies">Hide replies</string>
+    <string name="comments_more_replies">More replies</string>
+    <string name="comments_read_more">Read more</string>
+    <string name="comments_likes">Likes: %1$s</string>
+    <string name="library_activity">Activity</string>
 </resources>

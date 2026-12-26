@@ -62,6 +62,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Radio
@@ -193,6 +194,7 @@ fun PlayerHost(
     onSaveToPlaylist: (videoIds: List<String>, title: String) -> Unit,
     onRelated: (videoId: String, title: String) -> Unit,
     onCredits: (videoId: String, title: String) -> Unit,
+    onComments: (videoId: String) -> Unit,
     modifier: Modifier = Modifier,
     vm: PlayerViewModel = hiltViewModel(),
 ) {
@@ -210,7 +212,7 @@ fun PlayerHost(
             if (isExpanded) {
                 FullPlayer(
                     s, connection, vm, onCollapse = { onExpandedChange(false) },
-                    links = TrackLinks(onOpenAlbum, onOpenArtist, onRadio, onSaveToPlaylist, onRelated, onCredits),
+                    links = TrackLinks(onOpenAlbum, onOpenArtist, onRadio, onSaveToPlaylist, onRelated, onCredits, onComments),
                     scope = this@SharedTransitionLayout, anim = this,
                 )
             } else {
@@ -345,6 +347,7 @@ private class TrackLinks(
     val saveToPlaylist: (videoIds: List<String>, title: String) -> Unit,
     val related: (videoId: String, title: String) -> Unit,
     val credits: (videoId: String, title: String) -> Unit,
+    val comments: (videoId: String) -> Unit,
 )
 
 /** "Playing on …" with the PC / phone menu, centred in the width the top row leaves it. */
@@ -758,6 +761,11 @@ private fun TrackMenu(
                 text = { Text(stringResource(R.string.action_related)) },
                 leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null) },
                 onClick = { open = false; links.related(track.videoId, track.title) },
+            )
+            if (!device) DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_comments)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Comment, null) },
+                onClick = { open = false; links.comments(track.videoId) },
             )
             if (!device) DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_credits)) },

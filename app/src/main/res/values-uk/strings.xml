@@ -586,4 +586,14 @@
     <string name="captions_in">Субтитри: %1$s</string>
     <string name="widget_nothing">Нічого не грає</string>
     <string name="widget_description">Що грає на телефоні чи ПК, з кнопками відтворення, далі й назад</string>
+
+    <!-- Comments and activity (docs/comments-plan.md) -->
+    <string name="action_comments">Коментарі</string>
+    <string name="comments_none">Коментарів немає</string>
+    <string name="comments_replies">Відповіді: %1$s</string>
+    <string name="comments_hide_replies">Сховати відповіді</string>
+    <string name="comments_more_replies">Більше відповідей</string>
+    <string name="comments_read_more">Читати далі</string>
+    <string name="comments_likes">Вподобань: %1$s</string>
+    <string name="library_activity">Активність</string>
 </resources>

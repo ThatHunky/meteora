@@ -105,6 +105,7 @@ import kotlinx.coroutines.delay
 
 /** The account's listening history. */
 private const val HISTORY = "FEmusic_history"
+private const val ACTIVITY = "FEmusic_activity_feed"
 
 private data class Tab(val route: Route, @StringRes val label: Int, val icon: ImageVector)
 
@@ -182,6 +183,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     }
     val openTile: (PageTile) -> Unit = { t -> push(PageRoute(t.link.browseId, t.link.params, t.title)) }
     var detailsOf by remember { mutableStateOf<MusicItem.Song?>(null) }
+    var commentsFor by remember { mutableStateOf<String?>(null) }
     var creditsFor by remember { mutableStateOf<Pair<String, String>?>(null) }
     LaunchedEffect(Unit) {
         vm.stoppedForData.collect { if (it) Toast.makeText(context.applicationContext, context.getString(R.string.data_stopped), Toast.LENGTH_LONG).show() }
@@ -235,6 +237,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     BackHandler(enabled = tabIndex != 0 && backStack.size == 1 && !playerExpanded) { tabIndex = 0 }
 
     val historyTitle = stringResource(R.string.library_history)
+    val activityTitle = stringResource(R.string.library_activity)
     val provider = entryProvider<NavKey> {
         entry<HomeRoute> {
             HomeScreen(opener, longPress, onSignIn = { push(SignInRoute) }, openMore, openTile, contentBottom, header = {
@@ -252,6 +255,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                 },
                 onNewPlaylist = { playlists.create() },
                 onHistory = { push(PageRoute(HISTORY, null, historyTitle)) },
+                onActivity = { push(PageRoute(ACTIVITY, null, activityTitle)) },
                 bottomPadding = contentBottom,
                 openTab = libraryTab,
                 onTabOpened = { libraryTab = null },
@@ -349,6 +353,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     push(RelatedRoute(id, title))
                 },
                 onCredits = { id, title -> creditsFor = id to title },
+                onComments = { commentsFor = it },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -365,6 +370,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
             confirmButton = { TextButton({ detailsOf = null }) { Text(stringResource(R.string.action_close)) } },
         )
     }
+    commentsFor?.let { dev.thathunky.meteora.ui.player.CommentsSheet(it, onDismiss = { commentsFor = null }) }
     creditsFor?.let { (id, title) -> dev.thathunky.meteora.ui.player.CreditsDialog(id, title, onDismiss = { creditsFor = null }) }
     sheetFor?.let { item ->
         ItemActionsSheet(
@@ -398,6 +404,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     ItemAction.NotInterested -> notInterested(item)
                     ItemAction.GoToShow -> (item as? MusicItem.Song)?.episode?.show?.browseId?.let { push(PlaylistRoute(it)) }
                     ItemAction.EpisodeDetails -> detailsOf = item as? MusicItem.Song
+                    ItemAction.Comments -> commentsFor = (item as? MusicItem.Song)?.videoId
                     ItemAction.Credits -> (item as? MusicItem.Song)?.let { creditsFor = it.videoId to it.title }
                     ItemAction.RemoveFromHistory -> actions.removeFromHistory(item)
                 }

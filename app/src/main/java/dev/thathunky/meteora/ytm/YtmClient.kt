@@ -223,6 +223,12 @@ class YtmClient(
     suspend fun related(videoId: String): BrowsePage =
         YtmParser.relatedId(nextRaw(videoId))?.let { page(MoreLink(it, null)) } ?: BrowsePage(null, emptyList())
 
+    /** The comments under a video. Null: it takes none. */
+    suspend fun comments(videoId: String): CommentPage? = YtmParser.commentsToken(nextRaw(videoId))?.let { moreComments(it) }
+
+    /** The page behind any comments token: another order, more comments, replies. */
+    suspend fun moreComments(token: String): CommentPage = YtmParser.comments(post("next", buildJsonObject { put("continuation", token) }))
+
     /** Who made a song; empty when YouTube has no credits for it (it answers those with an error). */
     suspend fun credits(videoId: String): List<CreditGroup> = try {
         YtmParser.credits(browse("MPTC$videoId"))

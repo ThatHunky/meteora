@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.Person
@@ -179,6 +180,7 @@ private fun ItemAction.label(): Pair<Int, ImageVector> = when (this) {
     ItemAction.DeletePlaylist -> R.string.playlist_delete to Icons.Outlined.Delete
     ItemAction.EpisodeDetails -> R.string.action_episode_details to Icons.Outlined.Info
     ItemAction.GoToShow -> R.string.action_go_to_show to Icons.Outlined.Podcasts
+    ItemAction.Comments -> R.string.action_comments to Icons.AutoMirrored.Outlined.Comment
     ItemAction.Credits -> R.string.action_credits to Icons.Outlined.Info
     ItemAction.RemoveFromHistory -> R.string.action_remove_history to Icons.Outlined.Delete
     ItemAction.NotInterested -> R.string.filters_not_interested to dev.thathunky.meteora.ui.filter.NotInterestedIcon

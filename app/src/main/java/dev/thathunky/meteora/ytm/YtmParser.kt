@@ -84,6 +84,46 @@ object YtmParser {
             // The list's own token only: a shelf inside may have one too, for its own rows.
             next = list["continuations"].array().firstNotNullOfOrNull { it["nextContinuationData"].str("continuation") }?.let { PageToken(it, legacy = true) }
                 ?: list["contents"].array().firstNotNullOfOrNull { it["continuationItemRenderer"]?.findAll("continuationCommand")?.firstOrNull()?.str("token") }?.let { PageToken(it) },
+            message = root.findAll("messageRenderer").firstOrNull()?.get("text").runsText().ifBlank { null },
+        )
+    }
+
+    /** The token of the Comments tab in a `next` response; null when the video takes no comments. */
+    fun commentsToken(root: JsonElement): String? = root.findAll("tabRenderer").firstNotNullOfOrNull { t ->
+        // Neither the title nor an icon says which tab it is in every language: the others open pages, this one holds a list to load.
+        t["content"]["sectionListRenderer"]["continuations"].array().firstNotNullOfOrNull { it["reloadContinuationData"].str("continuation") }
+    }
+
+    /** Comments, more of them, or replies. The words are in entities beside the list that orders them. */
+    fun comments(root: JsonElement): CommentPage {
+        val words = root.findAll("commentEntityPayload").associateBy { it["properties"].str("commentId") }
+        val items = root["onResponseReceivedEndpoints"].array().flatMap { e ->
+            (e["reloadContinuationItemsCommand"] ?: e["appendContinuationItemsAction"])["continuationItems"].array()
+        }
+        val header = items.firstNotNullOfOrNull { it["commentsHeaderRenderer"] }
+        return CommentPage(
+            count = header["countText"].runsText().ifBlank { null },
+            sorts = header["sortMenu"]["sortFilterSubMenuRenderer"]["subMenuItems"].array().mapNotNull { s ->
+                CommentPage.Sort(s.str("title") ?: return@mapNotNull null, s["continuation"]["reloadContinuationData"].str("continuation") ?: return@mapNotNull null, s.str("selected") == "true")
+            },
+            comments = items.mapNotNull { i ->
+                val thread = i["commentThreadRenderer"] ?: return@mapNotNull null
+                val id = thread["commentViewModel"]["commentViewModel"].str("commentId") ?: return@mapNotNull null
+                val c = words[id] ?: return@mapNotNull null
+                Comment(
+                    id = id,
+                    author = c["author"].str("displayName").orEmpty(),
+                    photo = c["author"].str("avatarThumbnailUrl"),
+                    text = c["properties"]["content"].str("content").orEmpty(),
+                    time = c["properties"].str("publishedTime").orEmpty(),
+                    likes = c["toolbar"].str("likeCountNotliked").orEmpty().trim(),
+                    replyCount = c["toolbar"].str("replyCount").orEmpty().trim(),
+                    byCreator = c["author"].str("isCreator") == "true",
+                    level = c["properties"].str("replyLevel")?.toIntOrNull() ?: 0,
+                    replies = thread["replies"]?.findAll("continuationCommand")?.firstOrNull()?.str("token"),
+                )
+            },
+            next = items.firstNotNullOfOrNull { it["continuationItemRenderer"] }?.findAll("continuationCommand")?.firstOrNull()?.str("token"),
         )
     }
 

@@ -74,7 +74,10 @@ class MeteoraApp : Application(), coil3.SingletonImageLoader.Factory {
                     val menus = intent.getStringExtra("menus")
                     // --es video <videoId>: how the queue pairs songs with their videos.
                     val video = intent.getStringExtra("video")
-                    if (video != null) dev.thathunky.meteora.ytm.LikeProbe.video(deps.ytm(), video)
+                    // --es shape <browseId>: what a page is built of.
+                    val shape = intent.getStringExtra("shape")
+                    if (shape != null) dev.thathunky.meteora.ytm.LikeProbe.shape(deps.ytm(), shape)
+                    else if (video != null) dev.thathunky.meteora.ytm.LikeProbe.video(deps.ytm(), video)
                     else if (menus != null) dev.thathunky.meteora.ytm.LikeProbe.menus(deps.ytm(), menus.takeIf { it != "home" })
                     else dev.thathunky.meteora.ytm.LikeProbe.run(deps.ytm(), v, list)
                 }

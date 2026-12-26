@@ -808,3 +808,7 @@ Plan in `outside-app-plan.md`.
 - **New:** a home-screen widget and a Quick Settings tile, launcher shortcuts, "play … on Meteora", a browse tree for Android Auto, Library → Device files, captions on videos.
 - **Checked:** 408 unit tests (5 new), a debug build. Captions of two public videos were read from the PC with the same call the app makes.
 - **Not checked:** anything on a phone yet, Android Auto, voice.
+
+### Comments and activity (2026-12-26)
+
+Slice H, plan in `comments-plan.md`: a comments sheet (order, further pages, replies) from the player's and a song's menu, for reading only, and the account's activity page beside History in Library. 412 unit tests (4 new) and a debug build pass.
