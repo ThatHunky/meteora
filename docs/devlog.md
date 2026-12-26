@@ -859,3 +859,8 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **The mark:** a meteor falling straight down, its tail three sound waves that get narrower. Symmetrical at the owner's request. Night-sky background, and a one-colour version for themed icons. All three layers are vector drawables.
 - **Left out on the way:** diagonal meteors with equaliser bars for a tail (a paw or a hand, above all in one colour), a play triangle with speed lines (any fast-forward button), a nested flame.
 - **Checked:** the icon on the OP7T's App info page. Not checked: the themed version and other launcher shapes on a phone, only in a drawing.
+
+### The icon again: a player (2026-12-26)
+
+- The owner wanted something more like a player, closer to YouTube Music. The falling meteor is gone. The mark is now a white play triangle in a white ring, on orange, pink and violet.
+- **Checked:** the icon on the OP7T's App info page. Not checked on a phone: the themed version and other launcher shapes.
