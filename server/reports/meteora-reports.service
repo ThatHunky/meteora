@@ -1,4 +1,5 @@
 # /etc/systemd/system/meteora-reports.service
+# Once before the first start: install -d -m 700 ~/opt/meteora-reports/data (the sandbox needs it to exist).
 [Unit]
 Description=Meteora's opt-in crash and usage reports
 After=network.target
@@ -7,7 +8,6 @@ After=network.target
 User=thathunky
 WorkingDirectory=/home/thathunky/opt/meteora-reports
 Environment=PORT=8799 DB=/home/thathunky/opt/meteora-reports/data/reports.db PYTHONDONTWRITEBYTECODE=1
-ExecStartPre=+/usr/bin/install -d -m 700 -o thathunky -g thathunky /home/thathunky/opt/meteora-reports/data
 ExecStart=/usr/bin/python3 reports.py serve
 Restart=on-failure
 RestartSec=5
