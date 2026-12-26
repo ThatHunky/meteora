@@ -7,12 +7,22 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.thathunky.meteora.companion.Endpoint
+import dev.thathunky.meteora.companion.pear.PearClient
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+/** Which player runs on the PC. */
+@Serializable
+enum class PcKind(val port: Int) {
+    Ytmd(Endpoint.DEFAULT_PORT),
+    /** "YouTube Music" by th-ch, now pear-desktop. */
+    Pear(PearClient.DEFAULT_PORT),
+}
 
 /** The one paired PC (PLAN.md Q5). Keyed by name so more PCs can be added later. */
 @Serializable
@@ -24,6 +34,8 @@ data class PairedPc(
     val token: String,
     /** The address that worked last; tried first. */
     val lastGood: String? = null,
+    /** Pairings made before there was a choice have none: they are YTMDesktop. */
+    val kind: PcKind = PcKind.Ytmd,
 ) {
     /** LAN first, Tailscale second, everything else (WSL/Hyper-V adapters) last. */
     fun preferredOrder(): List<String> {

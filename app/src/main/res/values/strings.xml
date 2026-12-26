@@ -19,8 +19,8 @@
     <string name="action_connect">Connect</string>
 
     <string name="pair_title">Connect to your PC</string>
-    <string name="pair_subtitle">Meteora controls YouTube Music Desktop on your computer. Make sure “Companion server” is on in its Integrations settings.</string>
-    <string name="pair_searching">Looking for YTMDesktop on your network…</string>
+    <string name="pair_subtitle">Meteora controls YTMDesktop or pear-desktop on your computer. In YTMDesktop, turn on “Companion server” in the Integrations settings; in pear-desktop, turn on the “API Server” plugin.</string>
+    <string name="pair_searching">Looking for a player on your network…</string>
     <string name="pair_manual">Or enter an address</string>
     <string name="pair_manual_hint">IP or hostname, e.g. 192.168.1.2</string>
     <string name="pair_probing">Reaching %1$s…</string>
@@ -29,7 +29,7 @@
     <string name="pair_code_title">Pairing code</string>
     <string name="pair_code_body">Check that %1$s shows the same code in a YTMDesktop window (it may be behind other windows), then click Allow within 30 seconds.</string>
     <string name="pair_done">Connected to %1$s</string>
-    <string name="pair_fail_unreachable">Couldn’t reach the PC. Is YTMDesktop running with the companion server on, and are you on the same network or tailnet?</string>
+    <string name="pair_fail_unreachable">Couldn’t reach the PC. Is YTMDesktop (with its companion server) or pear-desktop (with its API Server plugin) running, and are you on the same network or tailnet?</string>
     <string name="pair_fail_denied">The request was denied or timed out on the PC.</string>
     <string name="pair_fail_too_many">Too many pairing windows are open on the PC. Close them and try again.</string>
     <string name="pair_fail_other">Pairing failed. Try again.</string>
@@ -37,7 +37,7 @@
     <string name="settings_pc">Paired PC</string>
     <string name="settings_repair">Pair again</string>
     <string name="settings_forget">Forget this PC</string>
-    <string name="settings_forget_note">Also remove Meteora under “Authorized companions” in YTMDesktop to revoke its access.</string>
+    <string name="settings_forget_note">Also remove Meteora under “Authorized companions” in YTMDesktop to revoke its access. pear-desktop has no such list.</string>
     <string name="playing_on">Playing on %1$s</string>
     <string name="reconnecting">Reconnecting…</string>
     <string name="queue">Queue</string>
@@ -586,4 +586,10 @@
     <string name="comments_more_replies">More replies</string>
     <string name="comments_read_more">Read more</string>
     <string name="comments_likes">Likes: %1$s</string>
+
+    <!-- pear-desktop as the PC player -->
+    <string name="pc_kind_ytmd">YTMDesktop</string>
+    <string name="pc_kind_pear">pear-desktop (YouTube Music by th-ch)</string>
+    <string name="pair_allow_title">Press “Allow” on the PC</string>
+    <string name="pair_allow_body">YouTube Music on %1$s asks whether to let this phone in. The question may be behind other windows and waits two minutes.</string>
 </resources>

@@ -8,7 +8,7 @@ Not affiliated with YTMDesktop, YouTube or Google. It's a personal project.
 
 ## What it does
 
-**Remote for the PC.** Pair it once with YTMDesktop (companion server on, same network or Tailscale) and you get play, pause, seek, volume, queue, likes. Volume keys on the phone change the volume on the PC.
+**Remote for the PC.** Pair it once with YTMDesktop (companion server on) or [pear-desktop](https://github.com/pear-devs/pear-desktop) (API Server plugin on), on the same network or Tailscale, and you get play, pause, seek, volume, queue, likes. Volume keys on the phone change the volume on the PC.
 
 **Plays on the phone.** Same screen, one switch at the top: PC or phone. Home, search, albums, artists, playlists, radio, your library if you sign in.
 

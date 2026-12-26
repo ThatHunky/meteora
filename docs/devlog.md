@@ -814,3 +814,13 @@ Plan in `outside-app-plan.md`.
 ### Comments and activity (2026-12-26)
 
 Slice H, plan in `comments-plan.md`: a comments sheet (order, further pages, replies) from the player's and a song's menu, for reading only. 412 unit tests (4 new) and a debug build pass. On the OP7T: comments, their count and orders, and replies. The activity feed answered HTTP 500 for the signed-in account, so its button was taken out again.
+
+### pear-desktop as the PC player (2026-12-26)
+
+Plan and measurements in `pear-desktop-plan.md`.
+
+- **New:** Meteora pairs with pear-desktop ("YouTube Music" by th-ch, its API Server plugin) as well as with YTMDesktop. It cannot be told to play a list, so Meteora fills its queue song by song and puts it in order; its shuffle only lights its button, so Meteora shuffles the coming songs itself.
+- **Broke on the way:** songs added quickly arrive out of order; the volume it reports is not the one it was given; after it starts it reports repeat and shuffle as off whatever they are.
+- **Also fixed:** "play artist song" played the artist's mix, because YouTube puts the artist on top.
+- **Checked:** 423 unit tests (11 new). On the OP7T against 3.12.1 running with a throwaway, signed-out profile, reached through `adb reverse`: pairing with the Allow question, a 50-song radio in order, next, pause, seek, repeat, shuffle, volume, a jump in the queue, Play next, Add to queue, the player stopping and coming back, and a revoked pairing.
+- **Not checked:** finding it by the network sweep, a real Wi-Fi connection, like and dislike (signed out they do nothing; whether a second Like takes it back is unknown), moving and removing queue items by hand, private playlists.

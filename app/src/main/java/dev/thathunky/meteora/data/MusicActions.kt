@@ -108,7 +108,7 @@ class MusicActions @Inject constructor(
         if (query.isBlank()) return router.send(Command.Play)
         scope.launch {
             val r = runCatching { ytm.search(query) }.getOrNull() ?: return@launch
-            (r.top ?: r.items.firstOrNull())?.let(::play)
+            bestMatch(query, r.top, r.items)?.let(::play)
         }
     }
 
@@ -223,4 +223,10 @@ class MusicActions @Inject constructor(
         album.playlistId?.let { return block(it) }
         scope.launch { runCatching { ytm.album(album.browseId).playlistId }.getOrNull()?.let(block) }
     }
+}
+
+/** YouTube puts the artist on top for "artist song" too; words beyond the artist's name mean a song. */
+internal fun bestMatch(query: String, top: MusicItem?, items: List<MusicItem>): MusicItem? {
+    val song = items.firstOrNull { it is MusicItem.Song }
+    return if (top is MusicItem.Artist && song != null && !query.trim().equals(top.title, ignoreCase = true)) song else top ?: items.firstOrNull()
 }

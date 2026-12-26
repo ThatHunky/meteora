@@ -64,4 +64,14 @@ class OutsideAppTest {
         assertFalse(Captions.isCaptionUrl("https://www.youtube.com.evil.example/api/timedtext"))
         assertFalse(Captions.isCaptionUrl("https://www.youtube.com/other"))
     }
+
+    @Test fun `words beyond the artist's name ask for a song`() {
+        fun song(id: String) = dev.thathunky.meteora.ytm.MusicItem.Song(videoId = id, title = id, artists = emptyList(), album = null, duration = null, thumbnail = null, isVideo = false)
+        val artist = dev.thathunky.meteora.ytm.MusicItem.Artist("UC1", "Daft Punk", "", null)
+        val items = listOf(artist, song("around"), song("more"))
+        assertEquals("around", (dev.thathunky.meteora.data.bestMatch("daft punk around the world", artist, items) as dev.thathunky.meteora.ytm.MusicItem.Song).videoId)
+        assertEquals(artist, dev.thathunky.meteora.data.bestMatch(" daft punk", artist, items))
+        assertEquals(items[2], dev.thathunky.meteora.data.bestMatch("more", items[2], items))
+        assertEquals(artist, dev.thathunky.meteora.data.bestMatch("someone else", artist, listOf(artist)))
+    }
 }

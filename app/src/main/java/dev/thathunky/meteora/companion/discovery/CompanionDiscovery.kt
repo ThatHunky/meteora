@@ -5,6 +5,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.thathunky.meteora.data.PcKind
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.Executors
@@ -14,8 +15,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-/** A YTMDesktop instance found on the LAN. [addresses] are *all* its advertised IPv4s, unprobed. */
-data class DiscoveredPc(val name: String, val addresses: List<String>, val port: Int)
+/** A PC player found on the LAN. [addresses] are *all* its advertised IPv4s, unprobed. */
+data class DiscoveredPc(val name: String, val addresses: List<String>, val port: Int, val kind: PcKind = PcKind.Ytmd)
 
 /**
  * mDNS browse for `_ytmdesktop._tcp`. The PC advertises an A record per non-internal IPv4

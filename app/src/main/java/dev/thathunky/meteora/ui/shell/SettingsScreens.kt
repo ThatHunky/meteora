@@ -49,6 +49,7 @@ import androidx.navigation3.runtime.NavKey
 import dev.thathunky.meteora.BuildConfig
 import dev.thathunky.meteora.R
 import dev.thathunky.meteora.data.PlaybackTarget
+import dev.thathunky.meteora.ui.pairing.label
 import dev.thathunky.meteora.stream.StreamQuality
 import dev.thathunky.meteora.ui.settings.AppearanceSection
 import dev.thathunky.meteora.ui.components.ButtonKind
@@ -204,7 +205,7 @@ fun AccountSettingsScreen(vm: ShellViewModel, open: (Route) -> Unit, onBack: () 
 fun PcSettingsScreen(vm: ShellViewModel, open: (Route) -> Unit, onBack: () -> Unit, bottomPadding: Dp) {
     val pc by vm.pairedPc.collectAsStateWithLifecycle()
     SettingsPage(R.string.settings_pc, onBack, bottomPadding) {
-        StatusBlock(pc?.name ?: stringResource(R.string.not_connected), pc?.preferredOrder()?.joinToString(" · "))
+        StatusBlock(pc?.name ?: stringResource(R.string.not_connected), pc?.let { (listOf(stringResource(it.kind.label())) + it.preferredOrder()).joinToString(" · ") })
         MButton(stringResource(R.string.settings_repair), { open(PairingRoute) })
         MButton(stringResource(R.string.settings_forget), vm::forgetPc, kind = ButtonKind.Outlined)
         Text(

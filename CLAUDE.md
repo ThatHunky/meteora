@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Meteora is an Android app (Kotlin, Compose) that remote-controls YTMDesktop on a PC and can also play YouTube Music on the phone itself. Single `:app` module, package `dev.thathunky.meteora`.
+Meteora is an Android app (Kotlin, Compose) that remote-controls YTMDesktop or pear-desktop on a PC and can also play YouTube Music on the phone itself. Single `:app` module, package `dev.thathunky.meteora`.
 
 ## How to work here
 
@@ -51,7 +51,7 @@ Deliberately bleeding edge (PLAN.md Q3): AGP 9.5, Kotlin 2.4, Compose BOM alpha,
 
 One player UI drives two playback targets. Everything goes through `data/PlaybackRouter`, which picks the target and exposes a single `StateFlow<PlaybackState?>` (`domain/Playback.kt`) that all player screens read.
 
-- **PC target:** `data/PlayerRepository` owns the connection to YTMDesktop. `companion/CompanionClient` is REST, `companion/RealtimeClient` is the Socket.IO state stream, and `companion/CommandThrottler` keeps to the server's 2 commands per second (discrete commands queue, seek and volume keep only their latest value). The repository is ref-counted with `acquire()` / `release()`.
+- **PC target:** `data/PlayerRepository` owns the connection to YTMDesktop. `companion/CompanionClient` is REST, `companion/RealtimeClient` is the Socket.IO state stream, and `companion/CommandThrottler` keeps to the server's 2 commands per second (discrete commands queue, seek and volume keep only their latest value). The repository is ref-counted with `acquire()` / `release()`. A PC paired as `PcKind.Pear` goes through `companion/pear/PearSession` instead (`docs/pear-desktop-plan.md`).
 - **Phone target:** `playback/LocalEngine` wraps ExoPlayer. Queue items are `meteora://<videoId>`; a `ResolvingDataSource` asks `stream/StreamResolver` for the real URL when ExoPlayer opens an item. `StreamResolver` tries `WebMusicStreams` (signed in, High quality only: the 256 kbps formats, whose signature is solved in the Rust core), then `InnerTubeStreams` (one `/player` call as the visionOS client, about 0.1 s), then `YtDlpStreams` (bundled yt-dlp, about 15 s).
 - **Rust core:** `core/MeteoraCore` is the JNI door to `rust/meteora-core`. Kotlin does all HTTP; Rust picks formats, parses pages, builds stream URLs and runs YouTube's signature JavaScript on QuickJS. Stream logic is tested with `cargo test`, not in Kotlin.
 - **Themes:** `ui/theme/Themes.kt` lists them (seed-based and fixed palettes) and `ThemeStore` keeps the choice; the artwork shape comes from `LocalArtworkShape`.

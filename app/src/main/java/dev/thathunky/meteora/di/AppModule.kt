@@ -44,6 +44,10 @@ object AppModule {
     @Provides @Singleton
     fun realtimeClient(okHttp: OkHttpClient): RealtimeClient = RealtimeClient(okHttp)
 
+    @Provides @Singleton
+    fun pearClient(okHttp: OkHttpClient): dev.thathunky.meteora.companion.pear.PearClient =
+        dev.thathunky.meteora.companion.pear.PearClient(CompanionClient.defaultHttpClient(OkHttp.create { preconfigured = okHttp }), okHttp)
+
     /** HTTPS-only client for YouTube Music: no cleartext connection specs at all. */
     @Provides @Singleton
     fun ytmClient(okHttp: OkHttpClient, auth: YtmAuthProvider): YtmClient {

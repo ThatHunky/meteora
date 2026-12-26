@@ -63,6 +63,7 @@ import dev.thathunky.meteora.ui.components.surfaceContentColor
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ui.theme.SurfaceStyle
 import dev.thathunky.meteora.companion.discovery.DiscoveredPc
+import dev.thathunky.meteora.data.PcKind
 
 @Composable
 fun PairingScreen(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier, vm: PairingViewModel = hiltViewModel()) {
@@ -88,6 +89,12 @@ fun PairingScreen(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
             is PairingStep.Probing -> Centered {
                 MLoading(Modifier.size(96.dp))
                 Text(stringResource(R.string.pair_probing, s.name), style = MaterialTheme.typography.titleMedium)
+            }
+            is PairingStep.WaitingForAllow -> Centered {
+                MLoading(Modifier.size(96.dp), contained = true)
+                Text(stringResource(R.string.pair_allow_title), style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.pair_allow_body, s.name), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                MButton(stringResource(android.R.string.cancel), vm::cancel, kind = ButtonKind.Outlined)
             }
             is PairingStep.WaitingForAuthToggle -> Centered {
                 MLoading(Modifier.size(96.dp), contained = true)
@@ -148,6 +155,9 @@ fun PairingScreen(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
     }
 }
 
+/** The PC player's own name. */
+fun PcKind.label(): Int = if (this == PcKind.Pear) R.string.pc_kind_pear else R.string.pc_kind_ytmd
+
 @Composable
 private fun ChooseStep(found: List<DiscoveredPc>, onPick: (DiscoveredPc) -> Unit, onManual: (String) -> Unit, onSkip: () -> Unit) {
     val manualState = rememberTextFieldState()
@@ -171,7 +181,7 @@ private fun ChooseStep(found: List<DiscoveredPc>, onPick: (DiscoveredPc) -> Unit
             }
         }
         // Two PCs can carry the same name; a repeated lazy key crashes the list.
-        items(found.distinctBy { it.name to it.addresses }, key = { "${it.name}|${it.addresses.joinToString(",")}" }) { pc ->
+        items(found.distinctBy { Triple(it.kind, it.name, it.addresses) }, key = { "${it.kind}|${it.name}|${it.addresses.joinToString(",")}" }) { pc ->
             MSurface(
                 onClick = { onPick(pc) },
                 shape = MaterialTheme.shapes.large,
@@ -179,7 +189,7 @@ private fun ChooseStep(found: List<DiscoveredPc>, onPick: (DiscoveredPc) -> Unit
             ) {
                 ListItem(
                     headlineContent = { Text(pc.name, style = MaterialTheme.typography.titleMediumEmphasized) },
-                    supportingContent = { Text(pc.addresses.joinToString(" · ")) },
+                    supportingContent = { Text((listOf(stringResource(pc.kind.label())) + pc.addresses).joinToString(" · ")) },
                     leadingContent = { Icon(Icons.Outlined.Computer, null) },
                     // Transparent, so the surface's own fill or outline shows.
                     colors = if (LocalLook.current.surface == SurfaceStyle.Outline) {

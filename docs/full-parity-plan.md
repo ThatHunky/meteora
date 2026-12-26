@@ -228,7 +228,7 @@ Controls a target cannot do are hidden for it, not shown disabled.
 
 ### pear-desktop ("YouTube Music" by th-ch, 3.12.1)
 
-Read from the installed app's `api-server` plugin code. **Not tried against the running server**: port 26538 refused connections when tested.
+Read from the installed app's `api-server` plugin code; built and tried since, see `pear-desktop-plan.md`.
 
 - **Pairing**: `POST /auth/{id}` waits while the PC asks Allow or Deny, then returns a token without an expiry. An id allowed before gets a new token without a question, so the id must be random per install and kept secret. There is no code to compare.
 - **State**: `GET /api/v1/ws` is a plain WebSocket with JSON. It reports the song, position, volume, repeat and shuffle, but **no queue and no like status**: refetch `GET queue` and `GET like-state` on track changes.

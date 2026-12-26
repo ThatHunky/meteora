@@ -12,6 +12,8 @@ import dev.thathunky.meteora.companion.discovery.CompanionDiscovery
 import dev.thathunky.meteora.companion.discovery.DiscoveredPc
 import dev.thathunky.meteora.data.PairedPc
 import dev.thathunky.meteora.data.PairedPcStore
+import dev.thathunky.meteora.companion.pear.PearClient
+import dev.thathunky.meteora.data.PcKind
 import dev.thathunky.meteora.data.PlayerRepository
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -33,6 +35,8 @@ import kotlinx.coroutines.launch
 sealed interface PairingStep {
     data object Choose : PairingStep
     data class Probing(val name: String) : PairingStep
+    /** pear-desktop shows no code: only a question with Allow and Deny. */
+    data class WaitingForAllow(val name: String) : PairingStep
     /** "Enable companion authorization" is off on the PC; we keep polling. */
     data class WaitingForAuthToggle(val name: String) : PairingStep
     /** [attempt] > 0 means the previous window on the PC timed out and this is a fresh code. */
@@ -48,6 +52,7 @@ class PairingViewModel @Inject constructor(
     discovery: CompanionDiscovery,
     scanner: LanScanner,
     private val client: CompanionClient,
+    private val pear: PearClient,
     private val store: PairedPcStore,
     private val player: PlayerRepository,
 ) : ViewModel() {
@@ -56,16 +61,20 @@ class PairingViewModel @Inject constructor(
     val discovered: StateFlow<List<DiscoveredPc>> = channelFlow {
         val mdns = MutableStateFlow<List<DiscoveredPc>>(emptyList())
         val swept = MutableStateFlow<List<DiscoveredPc>>(emptyList())
+        val pears = MutableStateFlow<List<DiscoveredPc>>(emptyList())
         launch { discovery.discover().catch { emit(emptyList()) }.collect { mdns.value = it } }
         launch {
             delay(2_500)
             if (mdns.value.isEmpty()) {
-                swept.value = scanner.scan().map { DiscoveredPc(name = it, addresses = listOf(it), port = Endpoint.DEFAULT_PORT) }
+                swept.value = scanner.scan(PcKind.Ytmd).map { DiscoveredPc(name = it, addresses = listOf(it), port = PcKind.Ytmd.port) }
             }
         }
-        combine(mdns, swept) { a, b ->
+        launch {
+            pears.value = scanner.scan(PcKind.Pear).map { DiscoveredPc(name = it, addresses = listOf(it), port = PcKind.Pear.port, kind = PcKind.Pear) }
+        }
+        combine(mdns, swept, pears) { a, b, c ->
             val known = a.flatMap { it.addresses }.toSet()
-            a + b.filter { it.addresses.none(known::contains) }
+            a + b.filter { it.addresses.none(known::contains) } + c
         }.collect { send(it) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -74,14 +83,13 @@ class PairingViewModel @Inject constructor(
 
     private var job: Job? = null
 
-    fun pair(pc: DiscoveredPc) = start(pc.name, pc.addresses, pc.port)
+    fun pair(pc: DiscoveredPc) = start(pc.name, pc.addresses, pc.port, listOf(pc.kind))
 
     fun pairManual(input: String) {
         val trimmed = input.trim()
         val host = trimmed.substringBeforeLast(':').takeIf { ':' in trimmed && trimmed.count { it == ':' } == 1 } ?: trimmed
         val port = trimmed.substringAfterLast(':', "").toIntOrNull()?.takeIf { ':' in trimmed && trimmed.count { it == ':' } == 1 }
-            ?: Endpoint.DEFAULT_PORT
-        start(host, listOf(host), port)
+        start(host, listOf(host), port, PcKind.entries)
     }
 
     fun cancel() {
@@ -89,14 +97,22 @@ class PairingViewModel @Inject constructor(
         _step.value = PairingStep.Choose
     }
 
-    private fun start(name: String, addresses: List<String>, port: Int) {
+    /** Tries the [kinds] in turn, each on [typedPort] or else its own. */
+    private fun start(name: String, addresses: List<String>, typedPort: Int?, kinds: List<PcKind>) {
         job?.cancel()
         job = viewModelScope.launch {
             _step.value = PairingStep.Probing(name)
-            val reachable = probe(addresses.filter(HostPolicy::isAllowed), port)
+            val allowed = addresses.filter(HostPolicy::isAllowed)
+            val kind = kinds.firstOrNull { probe(allowed, typedPort ?: it.port, it).isNotEmpty() } ?: kinds.first()
+            val port = typedPort ?: kind.port
+            val reachable = probe(allowed, port, kind)
             val endpoint = reachable.firstOrNull()?.let { Endpoint(it, port) }
             if (endpoint == null) {
                 _step.value = PairingStep.Failed(name, PairingStep.Reason.Unreachable)
+                return@launch
+            }
+            if (kind == PcKind.Pear) {
+                pairPear(name, reachable + addresses, endpoint)
                 return@launch
             }
             // The PC's Allow window closes after 30 s and reports a timeout exactly like a
@@ -155,13 +171,32 @@ class PairingViewModel @Inject constructor(
         }
     }
 
+    private suspend fun pairPear(name: String, addresses: List<String>, endpoint: Endpoint) {
+        _step.value = PairingStep.WaitingForAllow(name)
+        val token = try {
+            // Once allowed, this id would get a token without a question: random, and kept nowhere.
+            pear.requestToken(endpoint, "meteora-" + java.util.UUID.randomUUID())
+        } catch (e: CompanionException) {
+            _step.value = PairingStep.Failed(name, if (e.isAuthorizationDenied) PairingStep.Reason.Denied else PairingStep.Reason.Other)
+            return
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _step.value = PairingStep.Failed(name, PairingStep.Reason.Denied)
+            return
+        }
+        store.save(PairedPc(name, addresses.distinct(), endpoint.port, token, lastGood = endpoint.host, kind = PcKind.Pear))
+        player.reconnect()
+        _step.value = PairingStep.Done(name)
+    }
+
     private companion object {
         const val MAX_ATTEMPTS = 5
     }
 
-    /** Every address that answers `/metadata`, in preferred order (LAN, Tailscale, rest). */
-    private suspend fun probe(addresses: List<String>, port: Int): List<String> = coroutineScope {
-        val ok = addresses.map { a -> async { runCatching { client.metadata(Endpoint(a, port)) }.isSuccess } }.awaitAll()
+    /** Every address where a player of that [kind] answers, in preferred order (LAN, Tailscale, rest). */
+    private suspend fun probe(addresses: List<String>, port: Int, kind: PcKind): List<String> = coroutineScope {
+        val ok = addresses.map { a -> async { if (kind == PcKind.Pear) pear.isThere(Endpoint(a, port)) else runCatching { client.metadata(Endpoint(a, port)) }.isSuccess } }.awaitAll()
         PairedPc("", addresses.filterIndexed { i, _ -> ok[i] }, port, "").preferredOrder()
     }
 }

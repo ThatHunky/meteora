@@ -9,16 +9,22 @@ import dev.thathunky.meteora.companion.CompanionException
 import dev.thathunky.meteora.companion.Endpoint
 import dev.thathunky.meteora.companion.RealtimeClient
 import dev.thathunky.meteora.companion.RealtimeEvent
+import dev.thathunky.meteora.companion.pear.PearClient
+import dev.thathunky.meteora.companion.pear.PearEvent
+import dev.thathunky.meteora.companion.pear.PearList
+import dev.thathunky.meteora.companion.pear.PearSession
 import dev.thathunky.meteora.di.AppScope
 import dev.thathunky.meteora.domain.PlayIntent
 import dev.thathunky.meteora.domain.PlaybackState
 import dev.thathunky.meteora.domain.toDomain
+import dev.thathunky.meteora.ytm.YtmClient
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -53,6 +59,8 @@ sealed interface ConnectionState {
 class PlayerRepository @Inject constructor(
     private val client: CompanionClient,
     private val realtime: RealtimeClient,
+    private val pear: PearClient,
+    private val ytm: YtmClient,
     private val store: PairedPcStore,
     @AppScope private val scope: CoroutineScope,
 ) {
@@ -70,13 +78,15 @@ class PlayerRepository @Inject constructor(
     private var session: Job? = null
     private var current: Pair<Endpoint, String>? = null
     private var lastSeedAt = 0L
+    /** Set while connected to pear-desktop; commands go there. */
+    private var pearSession: PearSession? = null
 
     private val throttler = CommandThrottler(
         scope = scope,
         onError = { _, e -> handleError(e) },
         send = { cmd ->
             val (ep, token) = current ?: throw IllegalStateException("not connected")
-            client.send(ep, token, cmd)
+            pearSession?.send(cmd) ?: client.send(ep, token, cmd)
         },
     )
 
@@ -176,7 +186,11 @@ class PlayerRepository @Inject constructor(
             backoff = 1_000L
             if (pc.lastGood != endpoint.host) store.save(pc.copy(lastGood = endpoint.host))
             current = endpoint to pc.token
-            val outcome = followRealtime(pc, endpoint)
+            val outcome = try {
+                if (pc.kind == PcKind.Pear) followPear(pc, endpoint) else followRealtime(pc, endpoint)
+            } finally {
+                pearSession = null
+            }
             current = null
             when (outcome) {
                 Outcome.Unauthorized -> {
@@ -194,6 +208,54 @@ class PlayerRepository @Inject constructor(
     }
 
     private enum class Outcome { Unauthorized, Lost }
+
+    private suspend fun followPear(pc: PairedPc, endpoint: Endpoint): Outcome = coroutineScope {
+        val session = PearSession(
+            client = pear,
+            endpoint = endpoint,
+            token = pc.token,
+            scope = this,
+            songsOf = ::songsOf,
+            now = SystemClock::elapsedRealtime,
+            onError = ::handleError,
+        )
+        var outcome = Outcome.Lost
+        var showing: Job? = null
+        pear.events(endpoint, pc.token).collect { ev ->
+            when (ev) {
+                is PearEvent.Message -> {
+                    session.onMessage(ev.message)
+                    if (showing == null) {
+                        pearSession = session
+                        _connection.value = ConnectionState.Connected(pc.name, endpoint)
+                        showing = launch { session.state.collect { publish(it.toDomain()) } }
+                    }
+                }
+                PearEvent.Unauthorized -> outcome = Outcome.Unauthorized
+                is PearEvent.Closed -> Log.w(TAG, "pear-desktop: ${ev.reason}")
+            }
+        }
+        coroutineContext.cancelChildren()
+        outcome
+    }
+
+    /** pear-desktop is given songs, not lists, so the list is read here, with this phone's sign-in. */
+    private suspend fun songsOf(videoId: String?, playlistId: String?): PearList {
+        if (playlistId == null) return PearList(listOfNotNull(videoId), 0)
+        val queue = try {
+            if (videoId == null) ytm.wholeQueue(playlistId) else ytm.watchQueue(videoId, playlistId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (videoId == null) throw e
+            return PearList(listOf(videoId), 0)
+        }
+        val ids = queue.songs.map { it.videoId }
+        val at = if (videoId == null) 0 else ids.indexOf(videoId)
+        if (at < 0) return PearList((listOfNotNull(videoId) + ids).take(PEAR_MAX_SONGS), 0)
+        val from = (at - PEAR_SONGS_BEFORE).coerceAtLeast(0)
+        return PearList(ids.drop(from).take(PEAR_MAX_SONGS), at - from)
+    }
 
     private suspend fun followRealtime(pc: PairedPc, endpoint: Endpoint): Outcome {
         var connectErrors = 0
@@ -282,7 +344,11 @@ class PlayerRepository @Inject constructor(
     private suspend fun resolve(pc: PairedPc): Endpoint? = coroutineScope {
         val ordered = pc.preferredOrder()
         val results = ordered.map { host ->
-            async { runCatching { client.metadata(Endpoint(host, pc.port), timeoutMs = 1_500) }.isSuccess }
+            async {
+                val at = Endpoint(host, pc.port)
+                if (pc.kind == PcKind.Pear) pear.isThere(at, timeoutMs = 1_500)
+                else runCatching { client.metadata(at, timeoutMs = 1_500) }.isSuccess
+            }
         }.awaitAll()
         ordered.zip(results).firstOrNull { it.second }?.let { Endpoint(it.first, pc.port) }
     }
@@ -291,5 +357,7 @@ class PlayerRepository @Inject constructor(
         const val TAG = "PlayerRepository"
         const val RELEASE_GRACE_MS = 5_000L
         const val TRANSIENT_HOLD_MS = 400L
+        const val PEAR_MAX_SONGS = 100
+        const val PEAR_SONGS_BEFORE = 20
     }
 }

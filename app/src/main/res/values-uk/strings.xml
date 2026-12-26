@@ -18,8 +18,8 @@
     <string name="action_connect">Під’єднатися</string>
 
     <string name="pair_title">Під’єднання до ПК</string>
-    <string name="pair_subtitle">Meteora керує YouTube Music Desktop на вашому комп’ютері. Переконайтеся, що в його налаштуваннях Integrations увімкнено «Companion server».</string>
-    <string name="pair_searching">Шукаю YTMDesktop у мережі…</string>
+    <string name="pair_subtitle">Meteora керує YTMDesktop або pear-desktop на вашому комп’ютері. У YTMDesktop увімкніть «Companion server» у налаштуваннях Integrations, у pear-desktop — плагін «API Server».</string>
+    <string name="pair_searching">Шукаємо програвач у вашій мережі…</string>
     <string name="pair_manual">Або введіть адресу</string>
     <string name="pair_manual_hint">IP або ім’я хоста, напр. 192.168.1.2</string>
     <string name="pair_probing">З’єднуюся з %1$s…</string>
@@ -28,7 +28,7 @@
     <string name="pair_code_title">Код під’єднання</string>
     <string name="pair_code_body">Перевірте, що %1$s показує той самий код у вікні YTMDesktop (воно може бути позаду інших), і натисніть Allow протягом 30 секунд.</string>
     <string name="pair_done">Під’єднано до %1$s</string>
-    <string name="pair_fail_unreachable">Не вдалося зв’язатися з ПК. Чи запущено YTMDesktop з увімкненим companion server, і чи ви в тій самій мережі або tailnet?</string>
+    <string name="pair_fail_unreachable">Не вдалося зв’язатися з комп’ютером. Чи запущено YTMDesktop (із Companion server) або pear-desktop (із плагіном API Server), і чи ви в тій самій мережі або tailnet?</string>
     <string name="pair_fail_denied">Запит відхилено або час очікування на ПК вичерпано.</string>
     <string name="pair_fail_too_many">На ПК відкрито забагато вікон під’єднання. Закрийте їх і спробуйте ще.</string>
     <string name="pair_fail_other">Не вдалося під’єднатися. Спробуйте ще.</string>
@@ -36,7 +36,7 @@
     <string name="settings_pc">ПК</string>
     <string name="settings_repair">Під’єднати знову</string>
     <string name="settings_forget">Забути цей ПК</string>
-    <string name="settings_forget_note">Також видаліть Meteora в «Authorized companions» у YTMDesktop, щоб відкликати доступ.</string>
+    <string name="settings_forget_note">Також видаліть Meteora в «Authorized companions» у YTMDesktop, щоб відкликати доступ. У pear-desktop такого списку немає.</string>
     <string name="playing_on">Грає на %1$s</string>
     <string name="reconnecting">Перепідключення…</string>
     <string name="queue">Черга</string>
@@ -595,4 +595,10 @@
     <string name="comments_more_replies">Більше відповідей</string>
     <string name="comments_read_more">Читати далі</string>
     <string name="comments_likes">Вподобань: %1$s</string>
+
+    <!-- pear-desktop as the PC player -->
+    <string name="pc_kind_ytmd">YTMDesktop</string>
+    <string name="pc_kind_pear">pear-desktop (YouTube Music від th-ch)</string>
+    <string name="pair_allow_title">Натисніть «Allow» на комп’ютері</string>
+    <string name="pair_allow_body">YouTube Music на %1$s питає, чи впустити цей телефон. Запит може бути за іншими вікнами й чекає дві хвилини.</string>
 </resources>
