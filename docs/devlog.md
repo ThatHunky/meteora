@@ -951,3 +951,19 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **Weak points seen:** four columns wide on a five-column home screen, the title has room for about six letters; the preview in the launcher's widget list is empty, without a title or cover; a video's wide picture fills only the upper half of the cover.
 - **Not checked:** previous, tapping the widget to open the app, and the widget with a PC.
 - **Studied, nothing built:** a larger player (like, progress, phone or PC), up next, quick starts, and lyrics. The queue, lyrics and playable items are all in the app already (`PlaybackState.queue`, `LyricsRepository`, `MediaTree.play`), and minSdk 31 has scrolling lists and size-dependent layouts for widgets without a new library.
+
+### Four widgets, and they move (2026-12-27)
+
+- **Built** from `widgets-plan.md`: a player with a layout for each size, up next, quick starts and lyrics. Then movement: lyric lines slide on, covers and titles cross over.
+- **Broke on the way:**
+  - Quick starts were saved under widget 0, so the choice was lost. The id now goes straight into the view model.
+  - The old cover vanished before the new one came. Three tries that kept two slots in the flipper failed, because the launcher skips drawings while it is not in front. A flipper has one child at rest now and is replaced whole after each turn.
+- **Checked on the OP7T** (Android 15), 453 tests:
+  - Phone as the target: play, pause, next, previous, shuffle, a jump in the queue; lyrics follow the song; a song change filmed and looked at frame by frame; the player in four sizes and up next in two; a tap on the title opens the app.
+  - Liked songs from its tile: 2 s with the app running.
+  - Screen off for 12 s while a song played: no updates, and they caught up on waking.
+  - Against the stand-in for YTMDesktop: like, unlike, pause, and the phone/PC button both ways, with the song coming along to the phone.
+- **Checked on a Pixel 9 Pro** (Android 17), before the movement was added: the previews, the player showing the PC's song, lyrics line by line from the PC, quick starts with eight tiles, the Search tile.
+- **Slow:** with the app closed, Liked songs takes about 10 s to sound on High quality. Some 7 s of it is preparing YouTube's signature script, which every fresh start of the app does.
+- **A limit:** with Meteora's notifications off, Android also hides the "could not start" message of a tile. Downloads with nothing downloaded then seems to do nothing.
+- **Not checked:** the movement on the Pixel; tiles for a playlist, an album or an artist; Downloads with a downloaded song; the widgets with a real PC's buttons; the texts in Ukrainian on screen.
