@@ -60,6 +60,15 @@ class StreamResolver @Inject constructor(
         StreamQuality.entries.forEach { cache.remove(key(videoId, it)) }
     }
 
+    /**
+     * YouTube refused the stream itself (403). A new URL alone may not help: on 2026-12-26 every
+     * track was refused, new URLs too, until the app was restarted. So drop what a restart drops.
+     */
+    suspend fun refused() {
+        Log.w(TAG, "stream refused: new visitor id and connections")
+        innerTube.startAfresh()
+    }
+
     private suspend fun signedIn() = runCatching { auth.headers() }.getOrNull() != null
 
     /**

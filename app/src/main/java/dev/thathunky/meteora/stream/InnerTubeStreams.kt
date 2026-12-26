@@ -92,6 +92,13 @@ class InnerTubeStreams(private val http: OkHttpClient) {
         withContext(Dispatchers.IO) { visitor() }
     }
 
+    /** The next call asks for a new visitor id, over a new connection. */
+    suspend fun startAfresh() {
+        visitorLock.withLock { visitorData = null }
+        // Only idle ones are closed: nothing that is playing or talking to the PC.
+        http.connectionPool.evictAll()
+    }
+
     private suspend fun visitor(): String = visitorLock.withLock {
         visitorData ?: fetchVisitorData().also { visitorData = it }
     }

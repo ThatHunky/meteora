@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
@@ -522,7 +523,15 @@ class LocalEngine @Inject constructor(
                     resolver.invalidate(id, pinned[id]?.let { resolver.cached(id, it) }?.source)
                     pinnedFile.remove(id)
                     p.currentMediaItem?.toLocalSong()?.videoPlan?.let { resolver.invalidateVideo(it.videoId) }
-                    p.prepare()
+                    if (isRefused(error)) {
+                        scope.launch(Dispatchers.Main) {
+                            withContext(Dispatchers.IO) { resolver.refused() }
+                            // Unless something else was played or stopped meanwhile.
+                            if (p === _player && p.currentMediaItem?.mediaId == id && p.playbackState == Player.STATE_IDLE) p.prepare()
+                        }
+                    } else {
+                        p.prepare()
+                    }
                 }
                 // Failed again in video mode: the sound on its own may well play.
                 dropVideo(p) -> Unit
@@ -543,6 +552,9 @@ class LocalEngine @Inject constructor(
 
     private fun isVideoUnavailable(error: PlaybackException): Boolean =
         generateSequence(error.cause) { it.cause }.any { it is VideoUnavailableException }
+
+    private fun isRefused(error: PlaybackException): Boolean =
+        generateSequence(error.cause) { it.cause }.any { it is HttpDataSource.InvalidResponseCodeException && it.responseCode == 403 }
 
     private fun isNetworkError(error: PlaybackException): Boolean =
         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
