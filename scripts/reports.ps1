@@ -17,7 +17,7 @@ foreach ($g in $groups | Select-Object -First $Crashes) {
     if ($g.build -eq 'release' -and $r8 -and (Test-Path $zip)) {
         $dir = Join-Path ([IO.Path]::GetTempPath()) "meteora-mapping-$($g.code)"
         if (-not (Test-Path "$dir\mapping.txt")) { Expand-Archive $zip $dir -Force }
-        $lines | java -cp $r8.FullName com.android.tools.r8.retrace.Retrace "$dir\mapping.txt" 2>$null
+        $lines | java -cp $r8.FullName com.android.tools.r8.retrace.Retrace "$dir\mapping.txt" 2>$null | Where-Object { $_ -notlike 'Waiting for stack-trace*' }
     }
     else {
         if ($g.build -eq 'release') { "  (names not translated: no $zip)" }
