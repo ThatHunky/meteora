@@ -1,14 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Meteora: a meteor (disc + tail) over a play triangle. 108dp adaptive canvas, safe zone 66dp. -->
+<!-- Meteora: a meteor falling straight down, its tail made of sound waves. 108dp adaptive canvas, safe zone 66dp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35"
-        android:pathData="M30,34 L58,52 L54,58 Z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.55"
-        android:pathData="M36,28 L62,47 L58,53 Z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M64,60m-16,0a16,16 0,1 1,32 0a16,16 0,1 1,-32 0" />
-    <path android:fillColor="#FF1F1B3A"
-        android:pathData="M60,52 L72,60 L60,68 Z" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9">
+        <path android:pathData="M36.84,54.60A22.4,22.4 0 0 1 71.16,54.60"
+            android:strokeWidth="6" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="54" android:startY="22" android:endX="54" android:endY="62">
+                    <item android:offset="0" android:color="#FF6A4DFF" />
+                    <item android:offset="0.5" android:color="#FFFF3D8B" />
+                    <item android:offset="1" android:color="#FFFF8A3D" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M39.97,40.24A32,32 0 0 1 68.03,40.24"
+            android:strokeWidth="5.6" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="54" android:startY="22" android:endX="54" android:endY="62">
+                    <item android:offset="0" android:color="#FF6A4DFF" />
+                    <item android:offset="0.5" android:color="#FFFF3D8B" />
+                    <item android:offset="1" android:color="#FFFF8A3D" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M47.59,28.50A41,41 0 0 1 60.41,28.50"
+            android:strokeWidth="5.2" android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="54" android:startY="22" android:endX="54" android:endY="62">
+                    <item android:offset="0" android:color="#FF6A4DFF" />
+                    <item android:offset="0.5" android:color="#FFFF3D8B" />
+                    <item android:offset="1" android:color="#FFFF8A3D" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M38.5,69a15.5,15.5 0 1 1 31.0,0a15.5,15.5 0 1 1 -31.0,0Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="54" android:startY="54" android:endX="54" android:endY="85">
+                    <item android:offset="0" android:color="#FFFFB23E" />
+                    <item android:offset="1" android:color="#FFFFF4D6" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
 </vector>

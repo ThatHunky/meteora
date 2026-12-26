@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The same mark in one colour, for themed icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF000000"
-        android:pathData="M36,28 L62,47 L58,53 Z M30,34 L58,52 L54,58 Z" />
-    <path android:fillColor="#FF000000" android:fillType="evenOdd"
-        android:pathData="M64,60m-16,0a16,16 0,1 1,32 0a16,16 0,1 1,-32 0 M60,52 L60,68 L72,60 Z" />
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9">
+        <path android:pathData="M36.84,54.60A22.4,22.4 0 0 1 71.16,54.60"
+            android:strokeWidth="6" android:strokeLineCap="round" android:strokeColor="#FF000000" />
+        <path android:pathData="M39.97,40.24A32,32 0 0 1 68.03,40.24"
+            android:strokeWidth="5.6" android:strokeLineCap="round" android:strokeColor="#FF000000" />
+        <path android:pathData="M47.59,28.50A41,41 0 0 1 60.41,28.50"
+            android:strokeWidth="5.2" android:strokeLineCap="round" android:strokeColor="#FF000000" />
+        <path android:pathData="M38.5,69a15.5,15.5 0 1 1 31.0,0a15.5,15.5 0 1 1 -31.0,0Z" android:fillColor="#FF000000" />
+    </group>
 </vector>

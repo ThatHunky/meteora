@@ -853,3 +853,9 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **The number on Subscribe** moves with the tap when YouTube gives it in full; "5.48M" stays.
 - **Checked on the OP7T:** the newest like is on top and Play starts with it; a like and its removal were in the list at the first look after opening Library; 81 went to 82 and back to 81. The test like and subscription were undone.
 - **Not checked:** the order on the PC, and an account whose own order is another one.
+
+### A new app icon (2026-12-26)
+
+- **The mark:** a meteor falling straight down, its tail three sound waves that get narrower. Symmetrical at the owner's request. Night-sky background, and a one-colour version for themed icons. All three layers are vector drawables.
+- **Left out on the way:** diagonal meteors with equaliser bars for a tail (a paw or a hand, above all in one colour), a play triangle with speed lines (any fast-forward button), a nested flame.
+- **Checked:** the icon on the OP7T's App info page. Not checked: the themed version and other launcher shapes on a phone, only in a drawing.
