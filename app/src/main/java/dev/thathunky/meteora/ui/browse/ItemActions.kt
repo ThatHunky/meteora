@@ -2,6 +2,7 @@ package dev.thathunky.meteora.ui.browse
 
 import dev.thathunky.meteora.data.LibraryActions
 import dev.thathunky.meteora.ytm.MusicItem
+import dev.thathunky.meteora.ytm.isEndless
 
 sealed interface ItemAction {
     data object Play : ItemAction
@@ -20,6 +21,10 @@ sealed interface ItemAction {
     data object Unsave : ItemAction
     data object Like : ItemAction
     data object Unlike : ItemAction
+    data object SaveToPlaylist : ItemAction
+    data object RemoveFromPlaylist : ItemAction
+    data object EditPlaylist : ItemAction
+    data object DeletePlaylist : ItemAction
 }
 
 /** The account's side of an item; null where YouTube did not say, and then nothing is offered. */
@@ -51,6 +56,8 @@ fun itemActions(item: MusicItem, downloaded: Boolean = false, marks: ItemMarks =
         add(ItemAction.AddToQueue)
         add(ItemAction.Radio)
         addMarks(marks)
+        add(ItemAction.SaveToPlaylist)
+        if (item.ownPlaylistId != null && item.setVideoId != null) add(ItemAction.RemoveFromPlaylist)
         add(if (downloaded) ItemAction.RemoveDownload else ItemAction.Download)
         if (item.album?.browseId != null) add(ItemAction.GoToAlbum)
         if (item.artists.any { it.browseId != null }) add(ItemAction.GoToArtist)
@@ -59,9 +66,13 @@ fun itemActions(item: MusicItem, downloaded: Boolean = false, marks: ItemMarks =
     is MusicItem.Album, is MusicItem.Playlist -> buildList {
         addAll(listOf(ItemAction.Play, ItemAction.Shuffle, ItemAction.PlayNext, ItemAction.AddToQueue, ItemAction.Radio))
         addMarks(marks)
+        // A radio has no end, so there is no whole of it to save.
+        if (item !is MusicItem.Playlist || !isEndless(item.playlistId)) add(ItemAction.SaveToPlaylist)
+        if (item is MusicItem.Playlist && item.own) add(ItemAction.EditPlaylist)
         add(if (downloaded) ItemAction.RemoveDownload else ItemAction.Download)
         if ((item as? MusicItem.Album)?.artists.orEmpty().any { it.browseId != null }) add(ItemAction.GoToArtist)
         add(ItemAction.Share)
+        if (item is MusicItem.Playlist && item.own) add(ItemAction.DeletePlaylist)
     }
     is MusicItem.Artist -> listOf(ItemAction.Shuffle, ItemAction.Radio, ItemAction.Share)
 }

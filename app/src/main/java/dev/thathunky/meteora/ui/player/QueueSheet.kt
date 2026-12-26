@@ -3,6 +3,8 @@ package dev.thathunky.meteora.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -64,7 +66,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** The PC's queue. Drag to reorder (one queueMove on drop), swipe to remove, tap to jump. */
 @Composable
-fun QueueSheet(s: PlaybackState, vm: PlayerViewModel, onDismiss: () -> Unit) {
+fun QueueSheet(s: PlaybackState, vm: PlayerViewModel, onDismiss: () -> Unit, onSave: (videoIds: List<String>) -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val haptics = LocalHapticFeedback.current
     val look = LocalLook.current
@@ -87,7 +89,17 @@ fun QueueSheet(s: PlaybackState, vm: PlayerViewModel, onDismiss: () -> Unit) {
     val nowPlaying = stringResource(R.string.queue_now_playing)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        SectionHeader(stringResource(R.string.queue), padding = PaddingValues(horizontal = look.screenPadding + 8.dp, vertical = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(end = look.screenPadding), verticalAlignment = Alignment.CenterVertically) {
+            SectionHeader(stringResource(R.string.queue), Modifier.weight(1f), PaddingValues(horizontal = look.screenPadding + 8.dp, vertical = 8.dp))
+            if (s.queue.isNotEmpty()) {
+                MIconButton(
+                    Icons.AutoMirrored.Outlined.PlaylistAddCheck,
+                    stringResource(R.string.queue_save),
+                    onClick = { onSave(s.queue.map { it.videoId }.distinct()) },
+                    text = stringResource(R.string.save_short),
+                )
+            }
+        }
         if (items.isEmpty() && s.automix.isEmpty()) {
             Text(
                 stringResource(R.string.queue_empty),

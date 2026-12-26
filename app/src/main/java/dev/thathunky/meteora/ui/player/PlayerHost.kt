@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Share
@@ -183,6 +184,7 @@ fun PlayerHost(
     onOpenAlbum: (browseId: String) -> Unit,
     onOpenArtist: (browseId: String) -> Unit,
     onRadio: (videoId: String) -> Unit,
+    onSaveToPlaylist: (videoIds: List<String>, title: String) -> Unit,
     modifier: Modifier = Modifier,
     vm: PlayerViewModel = hiltViewModel(),
 ) {
@@ -200,7 +202,7 @@ fun PlayerHost(
             if (isExpanded) {
                 FullPlayer(
                     s, connection, vm, onCollapse = { onExpandedChange(false) },
-                    links = TrackLinks(onOpenAlbum, onOpenArtist, onRadio),
+                    links = TrackLinks(onOpenAlbum, onOpenArtist, onRadio, onSaveToPlaylist),
                     scope = this@SharedTransitionLayout, anim = this,
                 )
             } else {
@@ -332,6 +334,7 @@ private class TrackLinks(
     val openAlbum: (String) -> Unit,
     val openArtist: (String) -> Unit,
     val radio: (String) -> Unit,
+    val saveToPlaylist: (videoIds: List<String>, title: String) -> Unit,
 )
 
 /** "Playing on …" with the PC / phone menu, centred in the width the top row leaves it. */
@@ -670,7 +673,13 @@ private fun FullPlayer(
     }
 
     if (showLyrics) LyricsScreen(s, vm, onClose = { showLyrics = false })
-    if (showQueue) QueueSheet(s, vm, onDismiss = { showQueue = false })
+    if (showQueue) {
+        val name = stringResource(R.string.queue)
+        QueueSheet(s, vm, onDismiss = { showQueue = false }, onSave = { ids ->
+            showQueue = false
+            links.saveToPlaylist(ids, name)
+        })
+    }
 }
 
 /** Start radio, Share, Go to album, Go to artist. The last two only when the track carries the id. */
@@ -685,6 +694,11 @@ private fun TrackMenu(track: Track, links: TrackLinks) {
                 text = { Text(stringResource(R.string.action_radio)) },
                 leadingIcon = { Icon(Icons.Outlined.Radio, null) },
                 onClick = { open = false; links.radio(track.videoId) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_save_to_playlist)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAddCheck, null) },
+                onClick = { open = false; links.saveToPlaylist(listOf(track.videoId), track.title) },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_share)) },

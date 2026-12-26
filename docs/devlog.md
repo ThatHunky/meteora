@@ -738,3 +738,21 @@ NDK 30.0.16248370 and the Rust Android target are installed on this PC, so the A
 - **Fixed after seeing it:** Subscribe pushed ⋮ onto a second line, so Subscribe now has that line to itself; "More" sat above its heading's line; songs under an artist's card in search had no artist; Find in playlist opened behind the keyboard without the cursor, so it now takes the cursor and hides the cover while open; the cover of a page without its own (Top songs) was a stretched list thumbnail, seen by the owner, and is now asked for at 1080 px; the theme cards in Appearance lost the tops of their square corners (Mono, Moonfly, Gruvbox) to the ripple's rounded bounds, also seen by the owner.
 - **Checked:** 357 unit tests pass (one new, for the artist in search).
 - **Not checked:** anything signed in (Library lists, Save, Subscribe, Like), the PC target and so the volume row in its new place, Retro, Flat and Soft, a large font, a download of a long list, and sorting.
+
+### Playlists: save, create, edit, delete (2026-12-26)
+
+Plan: [playlists-plan.md](playlists-plan.md).
+
+- **Save to playlist** in every song, album and playlist menu, in Now Playing's menu, and for the whole queue from the queue's header. The sheet offers New playlist first, then your own ones. What is there already is asked about before it is added twice.
+- **New playlist** from that sheet and from Library, private unless chosen otherwise.
+- **Your own playlist:** Edit opens name, description, who can see it, order and removal, sent as one request on Save. A song can also be removed from its row's menu. Delete asks first, by name.
+- Signed out, each of these says to sign in and sends nothing.
+- **Checked:** 373 unit tests pass (16 new), among them 500 random reorderings and removals whose edits are replayed on the list. On the OP7T, signed out: Save to playlist from a search row and from Now Playing, and Save queue, all answer "Sign in to YouTube Music first".
+- **Not checked:** everything signed in. The calls that change an account, the list of playlists to save to and the owned playlist's header are written from memory; YouTube answered none of them yet. So the sheet, the dialogs and the edit page have not been seen on a phone either.
+
+### Every stream refused until a restart (2026-12-26)
+
+Seen while checking the above on the OP7T: each of three tracks in a row got HTTP 403 for its audio, new URLs included, and playback stopped. The same tracks and the same request worked from the PC on the same network a minute later, and on the phone after the app was restarted.
+
+- **Cause not known.** What a restart changes and the retry did not is the visitor id and the open connections, so the retry after a 403 now renews both.
+- **Checked:** it builds, the tests pass, and a normal track still plays. **Not checked:** that it cures the refusal, which has not come back since.

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateOf
@@ -156,6 +157,7 @@ fun CollectionScreen(
     bottomPadding: Dp,
     params: String? = null,
     titleIfNone: String? = null,
+    onEdit: (playlistId: String) -> Unit = {},
     vm: CollectionViewModel = hiltViewModel(),
     actionsVm: ActionsViewModel = hiltViewModel(),
 ) {
@@ -174,7 +176,7 @@ fun CollectionScreen(
         val title = p.title.ifBlank { titleIfNone.orEmpty() }
         val art = p.thumbnail ?: p.tracks.firstOrNull()?.thumbnail
         val self = if (isAlbum) MusicItem.Album(id, title, p.subtitle, art, p.playlistId, p.artists, saved = p.saved)
-        else MusicItem.Playlist("VL${id.removePrefix("VL")}", title, p.subtitle, art, id.removePrefix("VL"), saved = p.saved)
+        else MusicItem.Playlist("VL${id.removePrefix("VL")}", title, p.subtitle, art, id.removePrefix("VL"), saved = p.saved, own = p.own != null)
         val artistPage = p.artists.firstOrNull { it.browseId != null }
         val tracks = remember(p.tracks, sort, find, collation) { arranged(p.tracks, sort, find, collation) }
         LazyColumn(contentPadding = PaddingValues(bottom = bottomPadding)) {
@@ -221,6 +223,16 @@ fun CollectionScreen(
                                 )
                             }
                         },
+                        if (p.own == null) null else RowAction(priority = 2) {
+                            MIconButton(
+                                Icons.Outlined.Edit,
+                                stringResource(R.string.playlist_edit),
+                                onClick = { onEdit(id.removePrefix("VL")) },
+                                kind = IconKind.Tonal,
+                                text = stringResource(R.string.edit_short),
+                                modifier = Modifier.heightIn(min = 56.dp).widthIn(min = 56.dp),
+                            )
+                        },
                         RowAction(priority = 3) {
                             dev.thathunky.meteora.ui.downloads.CollectionDownloadButton(
                                 p.copy(title = title, thumbnail = art), pid ?: id, if (isAlbum) id else "VL${id.removePrefix("VL")}", isAlbum,
@@ -260,6 +272,7 @@ fun CollectionScreen(
                 }
             }
             itemsIndexed(tracks, key = { i, t -> "$i:${t.videoId}" }) { i, t ->
+                val menu = { onLongPress(if (p.own != null) t.copy(ownPlaylistId = id.removePrefix("VL")) else t) }
                 MRow(
                     headline = t.title,
                     supporting = t.subtitleText(),
@@ -272,12 +285,12 @@ fun CollectionScreen(
                             ArtworkFrame(t.thumbnail, ArtKind.Small, Modifier.size(if (LocalLook.current.id == LookId.Expressive) 48.dp else LocalLook.current.rowArt))
                         }
                     },
-                    trailing = { RowMenuButton { onLongPress(t) } },
+                    trailing = { RowMenuButton(menu) },
                     modifier = Modifier.combinedClickable(
                         onClick = { if (pid != null) actions.playCollectionTrack(pid, t.videoId) else opener.open(t) },
                         onLongClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onLongPress(t)
+                            menu()
                         },
                     ),
                 )

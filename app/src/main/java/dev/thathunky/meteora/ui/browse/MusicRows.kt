@@ -14,6 +14,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PlaylistRemove
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Album
@@ -166,6 +169,10 @@ private fun ItemAction.label(): Pair<Int, ImageVector> = when (this) {
     ItemAction.Unsave -> R.string.action_unsave_library to Icons.Filled.Bookmark
     ItemAction.Like -> R.string.action_like to Icons.Outlined.FavoriteBorder
     ItemAction.Unlike -> R.string.action_unlike to Icons.Filled.Favorite
+    ItemAction.SaveToPlaylist -> R.string.action_save_to_playlist to Icons.AutoMirrored.Outlined.PlaylistAddCheck
+    ItemAction.RemoveFromPlaylist -> R.string.action_remove_from_playlist to Icons.Outlined.PlaylistRemove
+    ItemAction.EditPlaylist -> R.string.playlist_edit to Icons.Outlined.Edit
+    ItemAction.DeletePlaylist -> R.string.playlist_delete to Icons.Outlined.Delete
     ItemAction.NotInterested -> R.string.filters_not_interested to dev.thathunky.meteora.ui.filter.NotInterestedIcon
 }
 

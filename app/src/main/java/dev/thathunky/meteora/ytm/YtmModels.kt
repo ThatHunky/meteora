@@ -24,6 +24,10 @@ sealed interface MusicItem {
         val liked: Boolean? = null,
         /** Save to library / Remove from library, when the row offers it to this account. */
         val library: LibraryToggle? = null,
+        /** The id of this row in its playlist, not of the song: a song can be in a playlist twice. */
+        val setVideoId: String? = null,
+        /** The playlist of this account it was opened in, so it can be taken out of it. */
+        val ownPlaylistId: String? = null,
     ) : MusicItem
 
     data class Album(
@@ -58,6 +62,8 @@ sealed interface MusicItem {
         override val feedback: ItemFeedback? = null,
         /** In the library; null when YouTube does not offer saving it (your own playlist). */
         val saved: Boolean? = null,
+        /** Known to be this account's own, so it can be edited and deleted. */
+        val own: Boolean = false,
     ) : MusicItem
 }
 
@@ -117,6 +123,8 @@ data class CollectionPage(
     val description: String? = null,
     /** Below an album's tracks: "Releases for you" and the like. */
     val shelves: List<Shelf> = emptyList(),
+    /** Set on a playlist of this account's own. */
+    val own: OwnPlaylist? = null,
 ) {
     operator fun plus(more: TrackPage) = copy(tracks = tracks + more.tracks, next = more.next)
 }

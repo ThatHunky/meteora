@@ -434,4 +434,34 @@
     <string name="session_repeat_all">Repeat all</string>
     <string name="session_repeat_one">Repeat one</string>
     <string name="session_repeat_off">Repeat is off</string>
+
+    <!-- Playlists: docs/playlists-plan.md -->
+    <string name="action_save_to_playlist">Save to playlist</string>
+    <string name="action_remove_from_playlist">Remove from this playlist</string>
+    <string name="queue_save">Save the queue as a playlist</string>
+    <string name="edit_short">Edit</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_name">Name</string>
+    <string name="playlist_description">Description</string>
+    <string name="playlist_create">Create</string>
+    <string name="playlist_edit">Edit playlist</string>
+    <string name="playlist_save">Save</string>
+    <string name="playlist_saving">Saving…</string>
+    <string name="playlist_remove_track">Remove %1$s</string>
+    <string name="playlist_discard_title">Discard your changes?</string>
+    <string name="playlist_discard">Discard</string>
+    <string name="playlist_delete">Delete playlist</string>
+    <string name="playlist_delete_title">Delete “%1$s”?</string>
+    <string name="playlist_delete_text">It will be deleted from your YouTube Music account. This can’t be undone.</string>
+    <string name="playlist_has_it">Already there</string>
+    <string name="playlist_again_title">Add it again?</string>
+    <string name="playlist_again_text">It looks like “%1$s” already has this, or part of it.</string>
+    <string name="playlist_add_anyway">Add anyway</string>
+    <string name="playlist_added">Added to “%1$s”</string>
+    <string name="playlist_created">“%1$s” created</string>
+    <string name="playlist_removed">“%1$s” removed from the playlist</string>
+    <string name="playlist_deleted">“%1$s” deleted</string>
+    <string name="privacy_private">Private</string>
+    <string name="privacy_unlisted">Unlisted</string>
+    <string name="privacy_public">Public</string>
 </resources>

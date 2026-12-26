@@ -55,7 +55,7 @@ object YtmParser {
 
     /** Album or playlist page. */
     fun collection(root: JsonElement): CollectionPage {
-        val outer = root.findAllOf(HEADER_KEYS).firstOrNull()?.second
+        val (kind, outer) = root.findAllOf(HEADER_KEYS).firstOrNull() ?: (null to null)
         // Your own playlist: the editable header wraps the one that carries the title.
         val header = outer["header"]?.findAllOf(HEADER_KEYS)?.firstOrNull()?.second ?: outer
         // A playlist's tracks are in its own shelf; other song rows on the page are suggestions.
@@ -80,8 +80,24 @@ object YtmParser {
             artists = albumArtists,
             description = (outer?.findAll("musicDescriptionShelfRenderer")?.firstOrNull()["description"] ?: header["description"]).runsText().ifBlank { null },
             shelves = shelves(root, listOf("musicCarouselShelfRenderer")),
+            own = if (kind == "musicEditablePlaylistDetailHeaderRenderer") {
+                OwnPlaylist(outer["editHeader"]["musicPlaylistEditHeaderRenderer"].str("privacy")?.let { p -> Privacy.entries.firstOrNull { it.name == p } })
+            } else null,
         )
     }
+
+    /** The answer to `playlist/get_add_to_playlist`. Field names from memory (docs/playlists-plan.md). */
+    fun playlistOptions(root: JsonElement): List<PlaylistOption> = root.findAll("playlistAddToOptionRenderer").mapNotNull { o ->
+        PlaylistOption(
+            playlistId = o.str("playlistId") ?: return@mapNotNull null,
+            title = o["title"].runsText().ifBlank { return@mapNotNull null },
+            subtitle = o["shortBylineText"].runsText(),
+            hasIt = o.str("containsSelectedVideos")?.let { it != "NONE" },
+        )
+    }.distinctBy { it.playlistId }
+
+    /** Whether an edit went through: YouTube answers a refused one with HTTP 200 as well. */
+    fun editTaken(root: JsonElement): Boolean = root.str("status") == "STATUS_SUCCEEDED"
 
     /** The library toggle of an album or playlist, on its page or in its card's menu: the default icon is the state now. */
     private fun saved(o: JsonObject): Boolean? = o.findAllOf(listOf("toggleButtonRenderer", "toggleMenuServiceItemRenderer")).firstNotNullOfOrNull { (_, t) ->
@@ -278,6 +294,7 @@ object YtmParser {
                 isVideo = videoType != null && videoType != "MUSIC_VIDEO_TYPE_ATV",
                 liked = r["menu"]?.findAll("likeButtonRenderer")?.firstOrNull().str("likeStatus")?.let { it == "LIKE" },
                 library = libraryToggle(r),
+                setVideoId = r["playlistItemData"].str("playlistSetVideoId"),
             )
         }
         return browse?.let { browseItem(it, title, cleanSubtitle(subtitle), thumb, r) }

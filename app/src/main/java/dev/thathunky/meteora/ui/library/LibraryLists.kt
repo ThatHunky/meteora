@@ -50,6 +50,7 @@ import dev.thathunky.meteora.ui.components.ButtonKind
 import dev.thathunky.meteora.ui.components.GroupHeader
 import dev.thathunky.meteora.ui.components.IndexScroller
 import dev.thathunky.meteora.ui.components.MButton
+import dev.thathunky.meteora.ui.components.MChip
 import dev.thathunky.meteora.ui.components.MenuChoice
 import dev.thathunky.meteora.ui.components.SortGroupBar
 import dev.thathunky.meteora.ui.components.indexScrollerGap
@@ -155,6 +156,7 @@ fun PlaylistsGrid(
     items: List<MusicItem>,
     opener: Opener,
     onLongPress: (MusicItem) -> Unit,
+    onNew: () -> Unit,
     bottomPadding: Dp,
     vm: LibraryListsViewModel = hiltViewModel(),
 ) {
@@ -184,6 +186,7 @@ fun PlaylistsGrid(
                         vm.prefs.setSort(LibraryScreen.Playlists, it)
                     },
                 )
+                MChip(stringResource(R.string.playlist_new), selected = false, onClick = onNew)
             }
         }
         items(shown, key = { it.key() }, contentType = { "card" }) { item ->

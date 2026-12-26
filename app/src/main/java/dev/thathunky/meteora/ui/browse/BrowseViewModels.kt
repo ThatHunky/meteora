@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import android.os.SystemClock
 import dev.thathunky.meteora.data.LibraryActions
+import dev.thathunky.meteora.data.PlaylistActions
+import dev.thathunky.meteora.ytm.edited
 import dev.thathunky.meteora.ytm.MoreLink
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -122,13 +124,50 @@ class SearchViewModel @Inject constructor(private val ytm: YtmClient) : ViewMode
 }
 
 @HiltViewModel
-class CollectionViewModel @Inject constructor(private val ytm: YtmClient, private val library: LibraryActions) : ViewModel() {
+class CollectionViewModel @Inject constructor(
+    private val ytm: YtmClient,
+    private val library: LibraryActions,
+    private val playlists: PlaylistActions,
+) : ViewModel() {
     private val _page = MutableStateFlow<Load<CollectionPage>>(Load.Loading)
     val page: StateFlow<Load<CollectionPage>> = _page.asStateFlow()
     private val _more = MutableStateFlow(More.None)
     val more: StateFlow<More> = _more.asStateFlow()
     private var loadedId: String? = null
     private var job: Job? = null
+
+    init {
+        viewModelScope.launch {
+            playlists.events.collect { e ->
+                if (e.playlistId != loadedId?.removePrefix("VL")) return@collect
+                when (e) {
+                    // What YouTube took is known, and a page read right after it may not have it yet.
+                    // Half read, the pages still to come would bring the old rows back: read all of it again.
+                    is PlaylistActions.Event.Edited -> (_page.value as? Load.Ready)?.value?.let { p ->
+                        if (p.next == null) _page.value = Load.Ready(p.edited(e.edits)) else reread(e.playlistId)
+                    }
+                    is PlaylistActions.Event.Added -> reread(e.playlistId)
+                    is PlaylistActions.Event.Created, is PlaylistActions.Event.Deleted -> Unit
+                }
+            }
+        }
+    }
+
+    /** The list that shows stays until the new one is whole, and stays if that fails. */
+    private fun reread(id: String) {
+        if (_page.value !is Load.Ready) return
+        job?.cancel()
+        job = viewModelScope.launch {
+            val fresh = loading { ytm.whole(ytm.playlist(id)) }
+            if (fresh is Load.Ready) {
+                _page.value = fresh
+                _more.value = More.None
+            } else {
+                // The list that shows may have been cut off half way by this.
+                _more.value = if ((_page.value as? Load.Ready)?.value?.next != null) More.Failed else More.None
+            }
+        }
+    }
 
     fun load(id: String, isAlbum: Boolean, force: Boolean = false, params: String? = null) {
         if (loadedId == id && !force) return

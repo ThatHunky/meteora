@@ -57,6 +57,7 @@ import dev.thathunky.meteora.ui.components.SectionHeader
 import dev.thathunky.meteora.ui.components.rowSlotHeight
 import dev.thathunky.meteora.ui.components.Choice
 import dev.thathunky.meteora.data.LibraryActions
+import dev.thathunky.meteora.data.PlaylistActions
 import dev.thathunky.meteora.ui.components.MChip
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ytm.CollectionPage
@@ -108,7 +109,12 @@ class HomeViewModel @Inject constructor(private val ytm: YtmClient, auth: YtmAut
 }
 
 @HiltViewModel
-class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: YtmAuthStore, private val library: LibraryActions) : ViewModel() {
+class LibraryViewModel @Inject constructor(
+    private val ytm: YtmClient,
+    auth: YtmAuthStore,
+    private val library: LibraryActions,
+    playlists: PlaylistActions,
+) : ViewModel() {
     val signedIn: StateFlow<Boolean> = auth.signedIn.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _liked = MutableStateFlow<Load<CollectionPage>>(Load.Loading)
     val liked: StateFlow<Load<CollectionPage>> = _liked.asStateFlow()
@@ -127,6 +133,8 @@ class LibraryViewModel @Inject constructor(private val ytm: YtmClient, auth: Ytm
         viewModelScope.launch {
             auth.signedIn.distinctUntilChanged().collect { yes -> if (yes) reload() }
         }
+        // A playlist can be made or deleted while this page shows; nothing else would read it again.
+        viewModelScope.launch { playlists.events.collect { if (signedIn.value && loadedAt != 0L) load(quiet = true) } }
     }
 
     /** From the start: the loader shows again. */
@@ -253,6 +261,7 @@ fun LibraryScreen(
     onLongPress: (MusicItem) -> Unit,
     onSignIn: () -> Unit,
     onPlayLiked: (shuffle: Boolean, ids: List<String>) -> Unit,
+    onNewPlaylist: () -> Unit,
     bottomPadding: Dp,
     vm: LibraryViewModel = hiltViewModel(),
 ) {
@@ -311,10 +320,10 @@ fun LibraryScreen(
             } else {
                 Loaded(playlists, onRetry = vm::reload, bottomPadding = bottomPadding) { items ->
                     if (items.isEmpty()) {
-                        MessageState(stringResource(R.string.empty_playlists), action = again, bottomPadding = bottomPadding)
+                        MessageState(stringResource(R.string.empty_playlists), action = stringResource(R.string.playlist_new) to onNewPlaylist, bottomPadding = bottomPadding)
                         return@Loaded
                     }
-                    dev.thathunky.meteora.ui.library.PlaylistsGrid(items, opener, onLongPress, bottomPadding)
+                    dev.thathunky.meteora.ui.library.PlaylistsGrid(items, opener, onLongPress, onNewPlaylist, bottomPadding)
                 }
             }
         }

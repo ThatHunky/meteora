@@ -443,4 +443,34 @@
     <string name="session_repeat_all">Повторювати все</string>
     <string name="session_repeat_one">Повторювати одну</string>
     <string name="session_repeat_off">Повтор вимкнено</string>
+
+    <!-- Playlists: docs/playlists-plan.md -->
+    <string name="action_save_to_playlist">Додати до плейлиста</string>
+    <string name="action_remove_from_playlist">Прибрати з плейлиста</string>
+    <string name="queue_save">Зберегти чергу як плейлист</string>
+    <string name="edit_short">Змінити</string>
+    <string name="playlist_new">Новий плейлист</string>
+    <string name="playlist_name">Назва</string>
+    <string name="playlist_description">Опис</string>
+    <string name="playlist_create">Створити</string>
+    <string name="playlist_edit">Змінити плейлист</string>
+    <string name="playlist_save">Зберегти</string>
+    <string name="playlist_saving">Збереження…</string>
+    <string name="playlist_remove_track">Прибрати %1$s</string>
+    <string name="playlist_discard_title">Відкинути зміни?</string>
+    <string name="playlist_discard">Відкинути</string>
+    <string name="playlist_delete">Видалити плейлист</string>
+    <string name="playlist_delete_title">Видалити «%1$s»?</string>
+    <string name="playlist_delete_text">Його буде видалено з вашого облікового запису YouTube Music. Скасувати це не можна.</string>
+    <string name="playlist_has_it">Уже є</string>
+    <string name="playlist_again_title">Додати ще раз?</string>
+    <string name="playlist_again_text">Схоже, у «%1$s» це вже є, повністю або частково.</string>
+    <string name="playlist_add_anyway">Однаково додати</string>
+    <string name="playlist_added">Додано до «%1$s»</string>
+    <string name="playlist_created">Створено «%1$s»</string>
+    <string name="playlist_removed">«%1$s» прибрано з плейлиста</string>
+    <string name="playlist_deleted">«%1$s» видалено</string>
+    <string name="privacy_private">Приватний</string>
+    <string name="privacy_unlisted">За посиланням</string>
+    <string name="privacy_public">Публічний</string>
 </resources>

@@ -305,6 +305,11 @@ Used by Hide artist and Not interested (`docs/feedback-plan.md`, `filter/YouTube
 - **The call** (from the open-source clients' notes; **not yet seen answering on the phone**): `POST music.youtube.com/youtubei/v1/feedback?prettyPrint=false` as `WEB_REMIX`, signed in (cookie + `SAPISIDHASH`), body `{"context": {...}, "feedbackTokens": ["<token>"]}`. Expected answer `{"feedbackResponses": [{"isProcessed": true}]}`; Meteora counts only `isProcessed: true` as told. A token is single-use and bound to the response it came from. The app logs only `hide artist: token=<bool> artists=<n> tellYouTube=<bool>` and `feedback isProcessed=<bool>` (or `feedback failed: <exception class> HTTP <status>`) under the tag `YtmFeedback`, never the token or the answer.
 - **Fixture:** `fixtures/ytm/home-feedback.json`, hand-made after the probe's output, with fake tokens.
 
+### Playlist editing (probed 2026-12-26, anonymous, from the PC; no account)
+
+- **Row ids:** three public playlists, 100 rows each: every row has `playlistItemData.playlistSetVideoId`, 16 characters. It names the row, not the song.
+- **`playlist/get_add_to_playlist`** answers 401 `UNAUTHENTICATED` without an account. Its answer with one, and every call that changes a playlist (`playlist/create`, `playlist/delete`, `browse/edit_playlist`), is **from memory, not verified**; the bodies are in `docs/playlists-plan.md` and `ytm/YtmClient.kt`.
+
 ## 3. MusicBrainz artist search (probed 2026‑11‑22, anonymous, from the PC; no phone)
 
 Used only for the content filter's country rules (`filter/MusicBrainz.kt`).

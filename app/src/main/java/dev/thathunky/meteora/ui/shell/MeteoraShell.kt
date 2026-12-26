@@ -67,6 +67,11 @@ import dev.thathunky.meteora.ui.components.NavItem
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.data.ConnectionState
 import dev.thathunky.meteora.data.LibraryActions
+import dev.thathunky.meteora.data.PlaylistActions
+import dev.thathunky.meteora.ui.playlist.EditPlaylistScreen
+import dev.thathunky.meteora.ui.playlist.PlaylistPrompts
+import dev.thathunky.meteora.ui.playlist.PlaylistsViewModel
+import dev.thathunky.meteora.ytm.PlaylistSource
 import dev.thathunky.meteora.ytm.Shelf
 import dev.thathunky.meteora.ui.browse.ShelfScreen
 import dev.thathunky.meteora.ui.browse.marksOf
@@ -96,7 +101,7 @@ private val tabs = listOf(
 )
 
 @Composable
-fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewModel = hiltViewModel()) {
+fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewModel = hiltViewModel(), playlists: PlaylistsViewModel = hiltViewModel()) {
     // One back stack per tab, so switching tabs keeps each tab's opened pages, scroll positions
     // and view models (Home no longer reloads, Search keeps its results). All are saveable.
     val stacks: List<NavBackStack<NavKey>> = tabs.map { rememberNavBackStack(it.route) }
@@ -178,6 +183,15 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     // if something else had been pushed on top meanwhile, or empty a stack.
     val leave: (Route) -> Unit = { route -> stacks.forEach { s -> if (s.size > 1) s.removeAll { it == route } } }
 
+    LaunchedEffect(Unit) {
+        // A deleted playlist's pages, in every tab.
+        playlists.events.collect { e ->
+            if (e is PlaylistActions.Event.Deleted) stacks.forEach { s ->
+                s.removeAll { (it is PlaylistRoute && it.playlistId.removePrefix("VL") == e.playlistId) || (it is EditPlaylistRoute && it.playlistId == e.playlistId) }
+            }
+        }
+    }
+
     // Back on another tab's first page goes to Home, as in the official app, instead of leaving.
     BackHandler(enabled = tabIndex != 0 && backStack.size == 1 && !playerExpanded) { tabIndex = 0 }
 
@@ -196,13 +210,15 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     if (shuffle) actions.shuffleCollection("LM", ids)
                     else ids.firstOrNull()?.let { actions.playCollectionTrack("LM", it) }
                 },
+                onNewPlaylist = { playlists.create() },
                 bottomPadding = contentBottom,
             )
         }
         entry<DownloadsRoute> { dev.thathunky.meteora.ui.downloads.DownloadsScreen(contentBottom) }
         entry<SignInRoute> { SignInScreen(onDone = { leave(SignInRoute) }) }
         entry<AlbumRoute> { r -> CollectionScreen(r.browseId, isAlbum = true, opener, longPress, contentBottom) }
-        entry<PlaylistRoute> { r -> CollectionScreen(r.playlistId, isAlbum = false, opener, longPress, contentBottom, params = r.params, titleIfNone = r.title) }
+        entry<PlaylistRoute> { r -> CollectionScreen(r.playlistId, isAlbum = false, opener, longPress, contentBottom, params = r.params, titleIfNone = r.title, onEdit = { push(EditPlaylistRoute(it)) }) }
+        entry<EditPlaylistRoute> { r -> EditPlaylistScreen(r.playlistId, onDone = { leave(r) }, contentBottom) }
         entry<ShelfRoute> { r -> ShelfScreen(r.browseId, r.params, r.title, opener, longPress, contentBottom) }
         entry<ArtistRoute> { r -> ArtistScreen(r.browseId, opener, longPress, openMore, contentBottom) }
         entry<SettingsRoute> { SettingsScreen(vm, push, contentBottom) }
@@ -277,6 +293,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     push(ArtistRoute(id))
                 },
                 onRadio = actions::radioFromCurrent,
+                onSaveToPlaylist = { ids, title -> playlists.save(PlaylistSource.Songs(ids, title)) },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -284,6 +301,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
 
     dev.thathunky.meteora.ui.downloads.DownloadsPremiumHost()
     dev.thathunky.meteora.ui.downloads.OpenDownloadsEffect { push(DownloadsRoute) }
+    PlaylistPrompts(playlists)
     sheetFor?.let { item ->
         ItemActionsSheet(
             item = item,
@@ -308,6 +326,10 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
                     ItemAction.Unsave -> actions.setSaved(item, false)
                     ItemAction.Like -> (item as? MusicItem.Song)?.let { actions.setLiked(it, true) }
                     ItemAction.Unlike -> (item as? MusicItem.Song)?.let { actions.setLiked(it, false) }
+                    ItemAction.SaveToPlaylist -> playlists.save(item)
+                    ItemAction.RemoveFromPlaylist -> (item as? MusicItem.Song)?.let(playlists::remove)
+                    ItemAction.EditPlaylist -> (item as? MusicItem.Playlist)?.let { push(EditPlaylistRoute(it.playlistId)) }
+                    ItemAction.DeletePlaylist -> (item as? MusicItem.Playlist)?.let { playlists.askDelete(it.playlistId, it.title) }
                     ItemAction.HideArtist -> hideArtist(dev.thathunky.meteora.ui.filter.hideableArtists(item), item.feedback?.dontRecommendArtist)
                     ItemAction.NotInterested -> notInterested(item)
                 }

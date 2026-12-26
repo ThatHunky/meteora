@@ -15,10 +15,13 @@ import dev.thathunky.meteora.domain.Lyrics
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArrayBuilder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -92,6 +95,96 @@ class YtmClient(
         post(if (subscribe) "subscription/subscribe" else "subscription/unsubscribe", buildJsonObject {
             putJsonArray("channelIds") { add(channelId) }
         })
+    }
+
+    /** The account's playlists [source] can go into. The calls from here to [deletePlaylist] are from memory: docs/playlists-plan.md. */
+    suspend fun playlistOptions(source: PlaylistSource): List<PlaylistOption> =
+        YtmParser.playlistOptions(post("playlist/get_add_to_playlist", buildJsonObject {
+            when (source) {
+                is PlaylistSource.Songs -> putJsonArray("videoIds") { source.videoIds.forEach { add(it) } }
+                is PlaylistSource.Collection -> put("playlistId", source.playlistId.removePrefix("VL"))
+                PlaylistSource.None -> Unit
+            }
+        }))
+
+    /** The new playlist's id; null when YouTube did not name one. */
+    suspend fun createPlaylist(title: String, privacy: Privacy, source: PlaylistSource): String? =
+        post("playlist/create", buildJsonObject {
+            put("title", title)
+            put("privacyStatus", privacy.name)
+            when (source) {
+                is PlaylistSource.Songs -> putJsonArray("videoIds") { source.videoIds.forEach { add(it) } }
+                is PlaylistSource.Collection -> put("sourcePlaylistId", source.playlistId.removePrefix("VL"))
+                PlaylistSource.None -> Unit
+            }
+        }).str("playlistId")
+
+    /** False when YouTube did not take it. Without [anyway] that is also its answer to a song that is there already. */
+    suspend fun addToPlaylist(playlistId: String, source: PlaylistSource, anyway: Boolean): Boolean {
+        fun JsonObjectBuilder.dedupe() {
+            // "Skip the check", not "skip the song".
+            if (anyway) put("dedupeOption", "DEDUPE_OPTION_SKIP")
+        }
+        return sendEdits(playlistId) {
+            when (source) {
+                is PlaylistSource.Songs -> source.videoIds.forEach { id ->
+                    addJsonObject {
+                        put("action", "ACTION_ADD_VIDEO")
+                        put("addedVideoId", id)
+                        dedupe()
+                    }
+                }
+                is PlaylistSource.Collection -> addJsonObject {
+                    put("action", "ACTION_ADD_PLAYLIST")
+                    put("addedFullListId", source.playlistId.removePrefix("VL"))
+                    dedupe()
+                }
+                PlaylistSource.None -> Unit
+            }
+        }
+    }
+
+    /** All of [edits] in one request, in order. False when YouTube did not take them. */
+    suspend fun editPlaylist(playlistId: String, edits: List<PlaylistEdit>): Boolean = sendEdits(playlistId) {
+        edits.forEach { e ->
+            addJsonObject {
+                when (e) {
+                    is PlaylistEdit.Remove -> {
+                        put("action", "ACTION_REMOVE_VIDEO")
+                        put("setVideoId", e.setVideoId)
+                        put("removedVideoId", e.videoId)
+                    }
+                    is PlaylistEdit.Move -> {
+                        put("action", "ACTION_MOVE_VIDEO_BEFORE")
+                        put("setVideoId", e.setVideoId)
+                        e.before?.let { put("movedSetVideoIdSuccessor", it) }
+                    }
+                    is PlaylistEdit.Name -> {
+                        put("action", "ACTION_SET_PLAYLIST_NAME")
+                        put("playlistName", e.name)
+                    }
+                    is PlaylistEdit.Description -> {
+                        put("action", "ACTION_SET_PLAYLIST_DESCRIPTION")
+                        put("playlistDescription", e.text)
+                    }
+                    is PlaylistEdit.SetPrivacy -> {
+                        put("action", "ACTION_SET_PLAYLIST_PRIVACY")
+                        put("playlistPrivacy", e.privacy.name)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun sendEdits(playlistId: String, actions: JsonArrayBuilder.() -> Unit): Boolean =
+        YtmParser.editTaken(post("browse/edit_playlist", buildJsonObject {
+            put("playlistId", playlistId.removePrefix("VL"))
+            putJsonArray("actions", actions)
+        }))
+
+    /** Throws when YouTube refuses. */
+    suspend fun deletePlaylist(playlistId: String) {
+        post("playlist/delete", buildJsonObject { put("playlistId", playlistId.removePrefix("VL")) })
     }
 
     suspend fun artist(browseId: String): ArtistPage = YtmParser.artist(browse(browseId))

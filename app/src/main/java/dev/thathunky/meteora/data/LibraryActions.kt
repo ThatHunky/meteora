@@ -44,6 +44,11 @@ class LibraryActions @Inject constructor(
     @Volatile var version = 0
         private set
 
+    /** A change made elsewhere ([PlaylistActions]) that library lists have to be read again for. */
+    fun touched() {
+        version++
+    }
+
     // One at a time, so on and off reach YouTube in the order they were tapped.
     private val inOrder = Mutex()
 
