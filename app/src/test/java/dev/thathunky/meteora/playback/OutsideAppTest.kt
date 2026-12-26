@@ -1,5 +1,6 @@
 package dev.thathunky.meteora.playback
 
+import dev.thathunky.meteora.data.bestMatch
 import dev.thathunky.meteora.data.LaunchRequests
 import dev.thathunky.meteora.library.DeviceFiles
 import dev.thathunky.meteora.stream.CaptionLine
@@ -65,13 +66,19 @@ class OutsideAppTest {
         assertFalse(Captions.isCaptionUrl("https://www.youtube.com/other"))
     }
 
-    @Test fun `words beyond the artist's name ask for a song`() {
-        fun song(id: String) = dev.thathunky.meteora.ytm.MusicItem.Song(videoId = id, title = id, artists = emptyList(), album = null, duration = null, thumbnail = null, isVideo = false)
-        val artist = dev.thathunky.meteora.ytm.MusicItem.Artist("UC1", "Daft Punk", "", null)
-        val items = listOf(artist, song("around"), song("more"))
-        assertEquals("around", (dev.thathunky.meteora.data.bestMatch("daft punk around the world", artist, items) as dev.thathunky.meteora.ytm.MusicItem.Song).videoId)
-        assertEquals(artist, dev.thathunky.meteora.data.bestMatch(" daft punk", artist, items))
-        assertEquals(items[2], dev.thathunky.meteora.data.bestMatch("more", items[2], items))
-        assertEquals(artist, dev.thathunky.meteora.data.bestMatch("someone else", artist, listOf(artist)))
+    @Test fun `play picks the song that was named`() {
+        fun song(title: String) = MusicItem.Song(videoId = title, title = title, artists = emptyList(), album = null, duration = null, thumbnail = null, isVideo = false)
+        val artist = MusicItem.Artist("UC1", "Daft Punk", "", null)
+        val around = song("Around the World (Radio Edit)")
+        val items = listOf(artist, song("End of Line"), song("Around"), around)
+        assertEquals(around, bestMatch("daft punk around the world", artist, items))
+        // Even when YouTube has another song on top.
+        assertEquals(around, bestMatch("Daft Punk, around the world!", items[1], items))
+        assertEquals(artist, bestMatch(" daft punk", artist, items))
+        assertEquals(items[1], bestMatch("that tron song by daft punk", artist, items))
+        assertEquals(items[1], bestMatch("something else", items[1], items))
+        assertEquals(artist, bestMatch("someone else", artist, listOf(artist)))
+        val ukrainian = song("Обійми")
+        assertEquals(ukrainian, bestMatch("Океан Ельзи обійми", artist, listOf(song("Інша"), ukrainian)))
     }
 }

@@ -225,8 +225,21 @@ class MusicActions @Inject constructor(
     }
 }
 
-/** YouTube puts the artist on top for "artist song" too; words beyond the artist's name mean a song. */
+/**
+ * What "play [query]" means. YouTube often puts the artist on top for "artist song", and the order
+ * of the songs below changes from call to call, so a title that is in the request wins.
+ */
 internal fun bestMatch(query: String, top: MusicItem?, items: List<MusicItem>): MusicItem? {
-    val song = items.firstOrNull { it is MusicItem.Song }
-    return if (top is MusicItem.Artist && song != null && !query.trim().equals(top.title, ignoreCase = true)) song else top ?: items.firstOrNull()
+    fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    val asked = words(query).toSet()
+    // Without "(Remastered 2011)" and the like, which nobody says.
+    fun named(item: MusicItem) = words(item.title.substringBefore(" (")).let { if (it.isNotEmpty() && asked.containsAll(it)) it.size else 0 }
+
+    val artistOnly = top is MusicItem.Artist && words(top.title).toSet() == asked
+    if (top != null && (artistOnly || (top !is MusicItem.Artist && named(top) > 0))) return top
+    val songs = items.filterIsInstance<MusicItem.Song>()
+    return songs.filter { named(it) > 0 }.maxByOrNull(::named)
+        ?: songs.firstOrNull().takeIf { top is MusicItem.Artist }
+        ?: top
+        ?: items.firstOrNull()
 }
