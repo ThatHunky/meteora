@@ -607,4 +607,19 @@
     <string name="reports_ask_where">They go to the developer’s own server and are deleted after 180 days. You can change this in Settings → About.</string>
     <string name="reports_ask_yes">Send reports</string>
     <string name="reports_ask_no">No thanks</string>
+
+    <!-- How to connect a PC -->
+    <string name="guide_title">How to connect a PC</string>
+    <string name="guide_server">Turn on the server in the player</string>
+    <string name="guide_server_pear">In the menu: Plugins → API Server [Beta] → Enabled. Leave “Enable HTTPS” off and Hostname at 0.0.0.0.</string>
+    <string name="guide_server_ytmd">Settings → Integrations: turn on “Companion server”. Turn on “Enable companion authorization” too while you pair.</string>
+    <string name="guide_network">Use the same network</string>
+    <string name="guide_network_body">Connect the phone to the same router as the PC, or use Tailscale on both. A guest Wi‑Fi often keeps devices apart.</string>
+    <string name="guide_firewall">Let the player through Windows Firewall</string>
+    <string name="guide_firewall_body">This is the usual reason the phone can’t reach the PC.\n\n1. On the PC, open Start and type “Allow an app through Windows Firewall”.\n2. Press “Change settings”.\n3. Find “youtube music.exe” or YTMDesktop, and tick Private.\n4. If it isn’t in the list, add it with “Allow another app”.\n\nStill blocked? Windows may treat your home network as public. Change it under Settings → Network &amp; internet → Properties → Private network.</string>
+    <string name="guide_firewall_ports">Another firewall, Mac or Linux: allow incoming TCP port %1$s for pear-desktop or %2$s for YTMDesktop.</string>
+    <string name="guide_allow">Pair, and press “Allow” on the PC</string>
+    <string name="guide_allow_body">Pick the PC in Meteora. The PC then asks whether to let the phone in. The question can be behind other windows, so check the taskbar.</string>
+    <string name="guide_stuck">Still not connecting?</string>
+    <string name="guide_stuck_body">• Type the PC’s address by hand. In Windows it is under Settings → Network &amp; internet → Properties → IPv4 address.\n• In Android’s settings for Meteora, allow access to nearby devices or the local network.\n• Close the player on the PC and open it again.\n• Turn off a VPN on the phone or PC while you try.</string>
 </resources>

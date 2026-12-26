@@ -113,7 +113,7 @@ internal fun Route.metric(): Metric = when (this) {
     SearchRoute -> Metric.ScreenSearch
     LibraryRoute -> Metric.ScreenLibrary
     DownloadsRoute -> Metric.ScreenDownloads
-    PairingRoute -> Metric.ScreenPairing
+    PairingRoute, PcGuideRoute -> Metric.ScreenPairing
     SignInRoute -> Metric.ScreenSignIn
     is AlbumRoute -> Metric.ScreenAlbum
     is PlaylistRoute -> Metric.ScreenPlaylist
@@ -165,7 +165,11 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         pairingOffered = needsPairing
     }
 
-    val inPairing = backStack.lastOrNull() == PairingRoute || backStack.lastOrNull() == SignInRoute
+    val inPairing = when (backStack.lastOrNull()) {
+        PairingRoute, SignInRoute -> true
+        PcGuideRoute -> PairingRoute in backStack
+        else -> false
+    }
     val currentTab = tabs[tabIndex]
     var playerExpanded by rememberSaveable { mutableStateOf(false) }
     var bottomBarHeight by remember { mutableStateOf(0.dp) }
@@ -301,10 +305,12 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         entry<SettingsPcRoute> { PcSettingsScreen(vm, push, goBack, contentBottom) }
         entry<SettingsAboutRoute> { AboutSettingsScreen(goBack, contentBottom) }
         entry<SettingsFiltersRoute> { dev.thathunky.meteora.ui.filter.FiltersSettingsScreen(goBack, contentBottom) }
+        entry<PcGuideRoute> { dev.thathunky.meteora.ui.pairing.PcGuideScreen(goBack, contentBottom) }
         entry<PairingRoute> {
             // Back to where pairing was opened from: Home on first start, Settings → PC on re-pair.
             PairingScreen(
                 onDone = { leave(PairingRoute) },
+                onGuide = { push(PcGuideRoute) },
                 onSkip = {
                     vm.setTarget(dev.thathunky.meteora.data.PlaybackTarget.Phone)
                     leave(PairingRoute)

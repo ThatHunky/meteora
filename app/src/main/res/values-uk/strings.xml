@@ -616,4 +616,19 @@
     <string name="reports_ask_where">Вони йдуть на власний сервер розробника й видаляються через 180 днів. Змінити це можна в «Налаштування» → «Про застосунок».</string>
     <string name="reports_ask_yes">Надсилати</string>
     <string name="reports_ask_no">Ні, дякую</string>
+
+    <!-- How to connect a PC -->
+    <string name="guide_title">Як під’єднати ПК</string>
+    <string name="guide_server">Увімкніть сервер у програвачі</string>
+    <string name="guide_server_pear">У меню: Plugins → API Server [Beta] → Enabled. «Enable HTTPS» лишіть вимкненим, а Hostname — 0.0.0.0.</string>
+    <string name="guide_server_ytmd">Settings → Integrations: увімкніть «Companion server». На час під’єднання увімкніть і «Enable companion authorization».</string>
+    <string name="guide_network">Одна мережа</string>
+    <string name="guide_network_body">Під’єднайте телефон до того самого роутера, що й ПК, або користуйтеся Tailscale на обох. Гостьовий Wi‑Fi часто не дає пристроям бачити одне одного.</string>
+    <string name="guide_firewall">Дозвольте програвач у брандмауері Windows</string>
+    <string name="guide_firewall_body">Найчастіше телефон не бачить ПК саме через це.\n\n1. На ПК відкрийте «Пуск» і введіть «Дозволити програму через брандмауер Windows».\n2. Натисніть «Змінити параметри».\n3. Знайдіть «youtube music.exe» або YTMDesktop і поставте позначку для приватної мережі.\n4. Якщо програвача немає в списку, додайте його кнопкою «Дозволити іншу програму».\n\nДосі заблоковано? Можливо, Windows вважає домашню мережу загальнодоступною. Змініть це тут: Параметри → Мережа й Інтернет → Властивості → Приватна мережа.</string>
+    <string name="guide_firewall_ports">Інший брандмауер, Mac або Linux: дозвольте вхідні з’єднання на TCP-порт %1$s для pear-desktop або %2$s для YTMDesktop.</string>
+    <string name="guide_allow">Під’єднайтеся й натисніть «Allow» на ПК</string>
+    <string name="guide_allow_body">Виберіть ПК у Meteora. Комп’ютер запитає, чи впустити телефон. Запит може бути за іншими вікнами, тож перевірте панель завдань.</string>
+    <string name="guide_stuck">Досі не під’єднується?</string>
+    <string name="guide_stuck_body">• Введіть адресу ПК вручну. У Windows вона тут: Параметри → Мережа й Інтернет → Властивості → IPv4-адреса.\n• У налаштуваннях Android для Meteora дозвольте доступ до пристроїв поблизу або локальної мережі.\n• Закрийте програвач на ПК і відкрийте знову.\n• На час спроби вимкніть VPN на телефоні й ПК.</string>
 </resources>

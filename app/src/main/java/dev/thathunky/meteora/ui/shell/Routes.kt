@@ -15,6 +15,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object PairingRoute : Route
 
+/** How to connect a PC; over the pairing page or Settings. */
+@Serializable data object PcGuideRoute : Route
+
 @Serializable data class AlbumRoute(val browseId: String) : Route
 
 /** [params] and [title]: a track list behind an artist's "More", which does not name itself. */

@@ -904,3 +904,9 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **The gap:** reports past 180 days were deleted only when a new one came in. The receiver now also checks at start and every hour.
 - **Size:** the database is kept under 200 MB; when full, the oldest reports go first. Deleted reports are overwritten in the file.
 - **Checked:** 10 receiver tests, on the PC and on the VPS. On the VPS a planted 181-day-old row went after a restart with no new report, and a 179-day-old one stayed; both are removed. The public address still answers. **Not checked:** the hourly run on the VPS (the timer is covered by a test), and whether server backups keep copies longer.
+
+### A guide for connecting a PC (2026-12-26)
+
+- **Why:** the owner's Pixel 9 Pro could not reach pear-desktop. Windows Firewall let the player in on Public networks only and the network was Private. The earlier phone test had gone through `adb reverse`, which skips the firewall, so it could not show this.
+- **New:** "How to connect a PC", opened from the pairing page, from its error and from Settings → Paired PC. Plan: `pc-guide-plan.md`.
+- **Checked:** with a firewall rule for port 26538 added by the owner, the Pixel found pear-desktop by its own network sweep, paired after Allow, and showed the track, volume and like over real Wi-Fi. The guide on the OP7T from all three places and back, in English and Ukrainian. 438 tests. **Not checked:** the "Allow an app" steps followed by hand on a PC, and the YTMDesktop steps.

@@ -127,7 +127,7 @@ fun SettingsScreen(vm: ShellViewModel, open: (Route) -> Unit, bottomPadding: Dp)
 
 /** A sub-screen: back button and title on top, then scrolling content clear of the mini player. */
 @Composable
-private fun SettingsPage(title: Int, onBack: () -> Unit, bottomPadding: Dp, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsPage(title: Int, onBack: () -> Unit, bottomPadding: Dp, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             MIconButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, text = stringResource(R.string.action_back))
@@ -207,6 +207,7 @@ fun PcSettingsScreen(vm: ShellViewModel, open: (Route) -> Unit, onBack: () -> Un
     SettingsPage(R.string.settings_pc, onBack, bottomPadding) {
         StatusBlock(pc?.name ?: stringResource(R.string.not_connected), pc?.let { (listOf(stringResource(it.kind.label())) + it.preferredOrder()).joinToString(" · ") })
         MButton(stringResource(R.string.settings_repair), { open(PairingRoute) })
+        MButton(stringResource(R.string.guide_title), { open(PcGuideRoute) }, kind = ButtonKind.Outlined)
         MButton(stringResource(R.string.settings_forget), vm::forgetPc, kind = ButtonKind.Outlined)
         Text(
             stringResource(R.string.settings_forget_note),

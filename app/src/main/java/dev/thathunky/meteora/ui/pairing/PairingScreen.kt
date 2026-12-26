@@ -66,7 +66,7 @@ import dev.thathunky.meteora.companion.discovery.DiscoveredPc
 import dev.thathunky.meteora.data.PcKind
 
 @Composable
-fun PairingScreen(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier, vm: PairingViewModel = hiltViewModel()) {
+fun PairingScreen(onDone: () -> Unit, onSkip: () -> Unit, onGuide: () -> Unit, modifier: Modifier = Modifier, vm: PairingViewModel = hiltViewModel()) {
     val step by vm.step.collectAsStateWithLifecycle()
     val found by vm.discovered.collectAsStateWithLifecycle()
 
@@ -85,7 +85,7 @@ fun PairingScreen(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
         label = "pairing",
     ) { s ->
         when (s) {
-            PairingStep.Choose -> ChooseStep(found, vm::pair, vm::pairManual, onSkip)
+            PairingStep.Choose -> ChooseStep(found, vm::pair, vm::pairManual, onSkip, onGuide)
             is PairingStep.Probing -> Centered {
                 MLoading(Modifier.size(96.dp))
                 Text(stringResource(R.string.pair_probing, s.name), style = MaterialTheme.typography.titleMedium)
@@ -145,6 +145,7 @@ fun PairingScreen(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
                     textAlign = TextAlign.Center,
                 )
                 MButton(stringResource(R.string.action_try_again), vm::cancel)
+                MButton(stringResource(R.string.guide_title), onGuide, kind = ButtonKind.Outlined)
             }
             is PairingStep.Done -> Centered {
                 Icon(Icons.Outlined.TaskAlt, null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
@@ -159,7 +160,7 @@ fun PairingScreen(onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = M
 fun PcKind.label(): Int = if (this == PcKind.Pear) R.string.pc_kind_pear else R.string.pc_kind_ytmd
 
 @Composable
-private fun ChooseStep(found: List<DiscoveredPc>, onPick: (DiscoveredPc) -> Unit, onManual: (String) -> Unit, onSkip: () -> Unit) {
+private fun ChooseStep(found: List<DiscoveredPc>, onPick: (DiscoveredPc) -> Unit, onManual: (String) -> Unit, onSkip: () -> Unit, onGuide: () -> Unit) {
     val manualState = rememberTextFieldState()
     val manual = manualState.text.toString()
     LazyColumn(
@@ -170,6 +171,8 @@ private fun ChooseStep(found: List<DiscoveredPc>, onPick: (DiscoveredPc) -> Unit
             Spacer(Modifier.height(24.dp))
             Text(stringResource(R.string.pair_title), style = MaterialTheme.typography.displaySmallEmphasized)
             Text(stringResource(R.string.pair_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            MButton(stringResource(R.string.guide_title), onGuide, kind = ButtonKind.Outlined)
             Spacer(Modifier.height(16.dp))
         }
         if (found.isEmpty()) {
