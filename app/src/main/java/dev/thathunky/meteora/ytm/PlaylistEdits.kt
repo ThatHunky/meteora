@@ -6,8 +6,8 @@ enum class Privacy { PRIVATE, UNLISTED, PUBLIC }
 /** Said by the page of a playlist this account owns. [privacy] is null when the page did not name it. */
 data class OwnPlaylist(val privacy: Privacy?)
 
-/** One of the account's playlists, as a place to save to. [hasIt]: what is being saved is in it already; null when not said. */
-data class PlaylistOption(val playlistId: String, val title: String, val subtitle: String, val hasIt: Boolean?)
+/** One of the account's playlists, as a place to save to. */
+data class PlaylistOption(val playlistId: String, val title: String, val subtitle: String)
 
 /** What goes into a playlist. [title] is for the messages. */
 sealed interface PlaylistSource {
@@ -67,6 +67,13 @@ private fun longestRising(xs: List<Int>): Set<Int> {
         i = previous[i]
     }
     return out
+}
+
+/** Whether [this], as read from YouTube, has [edits] in it. For some seconds after an edit it still answers with the old list. */
+fun CollectionPage.has(edits: List<PlaylistEdit>): Boolean {
+    // Doing them again changes nothing once they are done.
+    val again = edited(edits)
+    return again.title == title && again.own == own && again.tracks.map { it.setVideoId } == tracks.map { it.setVideoId }
 }
 
 /** [this] page after [edits], as YouTube will show it once it has them. */

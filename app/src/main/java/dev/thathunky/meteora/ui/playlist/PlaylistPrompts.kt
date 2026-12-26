@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -139,9 +138,8 @@ private fun ChooseSheet(source: PlaylistSource, vm: PlaylistsViewModel) {
 private fun OptionRow(o: PlaylistOption, onClick: () -> Unit) {
     MRow(
         headline = o.title,
-        supporting = if (o.hasIt == true) stringResource(R.string.playlist_has_it) else o.subtitle.ifBlank { null },
+        supporting = o.subtitle.ifBlank { null },
         leading = { Icon(Icons.AutoMirrored.Outlined.QueueMusic, null) },
-        trailing = if (o.hasIt == true) ({ Icon(Icons.Outlined.Check, null) }) else null,
         highlight = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.clickable(onClick = onClick),
     )

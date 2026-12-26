@@ -46,6 +46,15 @@ class PlaylistEditsTest {
         assertEquals("cab", d.moved("c", "a").tracks.joinToString("") { it.setVideoId!! })
     }
 
+    @Test fun `an old answer is told from one with the edits in`() {
+        val was = page(rows("abcd"))
+        val edits = listOf(PlaylistEdit.Name("New"), PlaylistEdit.SetPrivacy(Privacy.PUBLIC)) + trackEdits(rows("abcd"), rows("dba"))
+        assertFalse(was.has(edits))
+        assertTrue(was.edited(edits).has(edits))
+        assertFalse(was.edited(edits.drop(1)).has(edits))
+        assertFalse(was.edited(edits.dropLast(1)).has(edits))
+    }
+
     @Test fun `own playlist, privacy and row ids are read`() {
         fun parse(header: String) = YtmParser.collection(Json.parseToJsonElement(
             """{"header":$header,"musicPlaylistShelfRenderer":{"contents":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"v","playlistSetVideoId":"S"},
@@ -62,10 +71,9 @@ class PlaylistEditsTest {
     @Test fun `places to save to`() {
         val o = YtmParser.playlistOptions(Json.parseToJsonElement(
             """{"contents":[{"addToPlaylistRenderer":{"playlists":[
-            {"playlistAddToOptionRenderer":{"playlistId":"PL1","title":{"runs":[{"text":"One"}]},"containsSelectedVideos":"ALL"}},
-            {"playlistAddToOptionRenderer":{"playlistId":"PL2","title":{"simpleText":"Two"},"containsSelectedVideos":"NONE"}},
-            {"playlistAddToOptionRenderer":{"playlistId":"PL3","title":{"simpleText":"Three"}}}]}}]}""",
+            {"playlistAddToOptionRenderer":{"playlistId":"PL1","title":{"runs":[{"text":"One"}]},"shortBylineText":{"runs":[{"text":"4 tracks"}]}}},
+            {"playlistAddToOptionRenderer":{"playlistId":"PL2","title":{"simpleText":"Two"}}}]}}]}""",
         ))
-        assertEquals(listOf("One" to true, "Two" to false, "Three" to null), o.map { it.title to it.hasIt })
+        assertEquals(listOf("One" to "4 tracks", "Two" to ""), o.map { it.title to it.subtitle })
     }
 }

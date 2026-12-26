@@ -453,7 +453,6 @@
     <string name="playlist_delete">Delete playlist</string>
     <string name="playlist_delete_title">Delete “%1$s”?</string>
     <string name="playlist_delete_text">It will be deleted from your YouTube Music account. This can’t be undone.</string>
-    <string name="playlist_has_it">Already there</string>
     <string name="playlist_again_title">Add it again?</string>
     <string name="playlist_again_text">It looks like “%1$s” already has this, or part of it.</string>
     <string name="playlist_add_anyway">Add anyway</string>

@@ -89,9 +89,7 @@ class PlaylistsViewModel @Inject constructor(private val playlists: PlaylistActi
         }
     }
 
-    fun picked(source: PlaylistSource, into: PlaylistOption) {
-        if (into.hasIt == true) _prompt.value = PlaylistPrompt.Again(source, into) else add(source, into, anyway = false)
-    }
+    fun picked(source: PlaylistSource, into: PlaylistOption) = add(source, into, anyway = false)
 
     fun addAnyway(p: PlaylistPrompt.Again) = add(p.source, p.into, anyway = true)
 

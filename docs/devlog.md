@@ -756,3 +756,13 @@ Seen while checking the above on the OP7T: each of three tracks in a row got HTT
 
 - **Cause not known.** What a restart changes and the retry did not is the visitor id and the open connections, so the retry after a 403 now renews both.
 - **Checked:** it builds, the tests pass, and a normal track still plays. **Not checked:** that it cures the refusal, which has not come back since.
+
+### Playlists, tried on a real account (2026-12-26)
+
+The owner signed in on the OP7T and agreed to a private test playlist, deleted at the end.
+
+- **Worked the first time:** create from Now Playing; the same song again (asks, then adds); the whole queue; an album; rename, description, privacy, one move and one removal in one Save; removing from a row's menu; delete. YouTube's own counts matched: 64 tracks, then 63, then 62.
+- **Fixed:** YouTube answers with the old playlist for some seconds after a change, so Library went back to the old name and the page kept the old count and privacy. Both now show the change at once and read again until it is in. Library no longer reads every liked song again after a playlist change. Liked Music is left out of the save sheet. The "Already there" mark is gone, since YouTube does not send it.
+- **A mistake while testing:** a scripted tap meant for something else hit a row of the open save sheet and put one song into one of the owner's own playlists. Reported to the owner. Taps on a signed-in account go by label, after checking what is on the screen, never by position.
+- **Checked:** 375 unit tests pass (2 new). The edit and delete fixes were seen on the phone.
+- **Not checked:** the other looks, Ukrainian and a large font on the new screens; New playlist from Library; Public; saving another playlist whole; TalkBack.

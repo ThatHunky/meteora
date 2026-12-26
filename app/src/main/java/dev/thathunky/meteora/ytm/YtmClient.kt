@@ -97,7 +97,7 @@ class YtmClient(
         })
     }
 
-    /** The account's playlists [source] can go into. The calls from here to [deletePlaylist] are from memory: docs/playlists-plan.md. */
+    /** The account's playlists [source] can go into. */
     suspend fun playlistOptions(source: PlaylistSource): List<PlaylistOption> =
         YtmParser.playlistOptions(post("playlist/get_add_to_playlist", buildJsonObject {
             when (source) {

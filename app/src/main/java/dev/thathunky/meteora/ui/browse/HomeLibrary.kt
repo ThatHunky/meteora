@@ -58,6 +58,8 @@ import dev.thathunky.meteora.ui.components.rowSlotHeight
 import dev.thathunky.meteora.ui.components.Choice
 import dev.thathunky.meteora.data.LibraryActions
 import dev.thathunky.meteora.data.PlaylistActions
+import dev.thathunky.meteora.ytm.PlaylistEdit
+import kotlinx.coroutines.delay
 import dev.thathunky.meteora.ui.components.MChip
 import dev.thathunky.meteora.ui.theme.LocalLook
 import dev.thathunky.meteora.ytm.CollectionPage
@@ -126,6 +128,7 @@ class LibraryViewModel @Inject constructor(
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
     private var job: Job? = null
     private var moreJob: Job? = null
+    private var playlistsJob: Job? = null
     private var loadedAt = 0L
     private var loadedVersion = 0
 
@@ -134,7 +137,39 @@ class LibraryViewModel @Inject constructor(
             auth.signedIn.distinctUntilChanged().collect { yes -> if (yes) reload() }
         }
         // A playlist can be made or deleted while this page shows; nothing else would read it again.
-        viewModelScope.launch { playlists.events.collect { if (signedIn.value && loadedAt != 0L) load(quiet = true) } }
+        viewModelScope.launch { playlists.events.collect { if (signedIn.value && loadedAt != 0L) changed(it) } }
+    }
+
+    /**
+     * One of the playlists was changed here. For some seconds YouTube still answers with the old
+     * ones, so what is known shows at once and the list is read again a little later. Only the
+     * playlists: liked songs can be thousands and are not touched by this.
+     */
+    private fun changed(e: PlaylistActions.Event) {
+        (_playlists.value as? Load.Ready)?.value?.let { shown ->
+            _playlists.value = Load.Ready(
+                when (e) {
+                    is PlaylistActions.Event.Deleted -> shown.filterNot { it is MusicItem.Playlist && it.playlistId == e.playlistId }
+                    is PlaylistActions.Event.Edited -> {
+                        val name = e.edits.filterIsInstance<PlaylistEdit.Name>().lastOrNull()?.name
+                        shown.map { if (name != null && it is MusicItem.Playlist && it.playlistId == e.playlistId) it.copy(title = name) else it }
+                    }
+                    is PlaylistActions.Event.Created, is PlaylistActions.Event.Added -> shown
+                },
+            )
+        }
+        // Coming back to this page must not read everything at once because of this change.
+        if (library.version == loadedVersion + 1) loadedVersion++
+        loadedAt = SystemClock.elapsedRealtime()
+        playlistsJob?.cancel()
+        playlistsJob = viewModelScope.launch {
+            val soon = e is PlaylistActions.Event.Created || e is PlaylistActions.Event.Added
+            for (wait in if (soon) listOf(1_000L, 4_000L, 10_000L) else listOf(5_000L, 10_000L)) {
+                delay(wait)
+                val fresh = loading { ytm.libraryPlaylists() }
+                if (fresh is Load.Ready) _playlists.value = fresh
+            }
+        }
     }
 
     /** From the start: the loader shows again. */
@@ -155,6 +190,7 @@ class LibraryViewModel @Inject constructor(
     private fun load(quiet: Boolean) {
         job?.cancel()
         moreJob?.cancel()
+        playlistsJob?.cancel()
         loadedAt = SystemClock.elapsedRealtime()
         loadedVersion = library.version
         job = viewModelScope.launch {

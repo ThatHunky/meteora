@@ -111,6 +111,11 @@ class PlaylistActionsTest {
         assertEquals(Event.Edited("PL1", listOf(PlaylistEdit.Name("N"))), event.await())
     }
 
+    @Test fun `liked songs are not offered`() = runBlocking {
+        fun option(id: String) = """{"playlistAddToOptionRenderer":{"playlistId":"$id","title":{"simpleText":"T"}}}"""
+        assertEquals(listOf("PL1"), actions("[${option("LM")},${option("PL1")}]".let { """{"playlists":$it}""" }).options(song).map { it.playlistId })
+    }
+
     @Test fun `without an answer the library's own playlists are offered`() = runBlocking {
         fun card(id: String, title: String, menu: String = "{}") = """{"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"$title"}]},"menu":$menu,
             "navigationEndpoint":{"browseEndpoint":{"browseId":"VL$id"}}}}"""

@@ -462,7 +462,6 @@
     <string name="playlist_delete">Видалити плейлист</string>
     <string name="playlist_delete_title">Видалити «%1$s»?</string>
     <string name="playlist_delete_text">Його буде видалено з вашого облікового запису YouTube Music. Скасувати це не можна.</string>
-    <string name="playlist_has_it">Уже є</string>
     <string name="playlist_again_title">Додати ще раз?</string>
     <string name="playlist_again_text">Схоже, у «%1$s» це вже є, повністю або частково.</string>
     <string name="playlist_add_anyway">Однаково додати</string>

@@ -69,12 +69,13 @@ class PlaylistActions @Inject constructor(
         } catch (_: Exception) {
             emptyList()
         }
-        if (asked.isNotEmpty()) return asked
+        // YouTube offers Liked Music here too; Like is what that is for.
+        if (asked.isNotEmpty()) return asked.filter { it.playlistId !in AUTOMATIC }
         // Your own playlists are the ones YouTube offers no Save for.
         return ytm.libraryPlaylists().filterIsInstance<MusicItem.Playlist>()
             .filter { it.saved == null && it.playlistId !in AUTOMATIC && !isEndless(it.playlistId) }
             .distinctBy { it.playlistId }
-            .map { PlaylistOption(it.playlistId, it.title, it.subtitle, null) }
+            .map { PlaylistOption(it.playlistId, it.title, it.subtitle) }
     }
 
     /** [anyway]: also when it is there already. */

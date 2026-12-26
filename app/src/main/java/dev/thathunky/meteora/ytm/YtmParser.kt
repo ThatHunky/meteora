@@ -86,13 +86,12 @@ object YtmParser {
         )
     }
 
-    /** The answer to `playlist/get_add_to_playlist`. Field names from memory (docs/playlists-plan.md). */
+    /** The answer to `playlist/get_add_to_playlist`. It does not say which of them have the songs already. */
     fun playlistOptions(root: JsonElement): List<PlaylistOption> = root.findAll("playlistAddToOptionRenderer").mapNotNull { o ->
         PlaylistOption(
             playlistId = o.str("playlistId") ?: return@mapNotNull null,
             title = o["title"].runsText().ifBlank { return@mapNotNull null },
             subtitle = o["shortBylineText"].runsText(),
-            hasIt = o.str("containsSelectedVideos")?.let { it != "NONE" },
         )
     }.distinctBy { it.playlistId }
 

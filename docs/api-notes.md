@@ -305,10 +305,15 @@ Used by Hide artist and Not interested (`docs/feedback-plan.md`, `filter/YouTube
 - **The call** (from the open-source clients' notes; **not yet seen answering on the phone**): `POST music.youtube.com/youtubei/v1/feedback?prettyPrint=false` as `WEB_REMIX`, signed in (cookie + `SAPISIDHASH`), body `{"context": {...}, "feedbackTokens": ["<token>"]}`. Expected answer `{"feedbackResponses": [{"isProcessed": true}]}`; Meteora counts only `isProcessed: true` as told. A token is single-use and bound to the response it came from. The app logs only `hide artist: token=<bool> artists=<n> tellYouTube=<bool>` and `feedback isProcessed=<bool>` (or `feedback failed: <exception class> HTTP <status>`) under the tag `YtmFeedback`, never the token or the answer.
 - **Fixture:** `fixtures/ytm/home-feedback.json`, hand-made after the probe's output, with fake tokens.
 
-### Playlist editing (probed 2026-12-26, anonymous, from the PC; no account)
+### Playlist editing (probed 2026-12-26: anonymous from the PC, then signed in on the OP7T)
 
 - **Row ids:** three public playlists, 100 rows each: every row has `playlistItemData.playlistSetVideoId`, 16 characters. It names the row, not the song.
-- **`playlist/get_add_to_playlist`** answers 401 `UNAUTHENTICATED` without an account. Its answer with one, and every call that changes a playlist (`playlist/create`, `playlist/delete`, `browse/edit_playlist`), is **from memory, not verified**; the bodies are in `docs/playlists-plan.md` and `ytm/YtmClient.kt`.
+- **`playlist/get_add_to_playlist`** answers 401 `UNAUTHENTICATED` without an account. Signed in it lists `playlistAddToOptionRenderer`s with `playlistId`, `title`, `shortBylineText` (the count), `addToPlaylistServiceEndpoint` and `thumbnailRenderer`; no `containsSelectedVideos`, so it does not say which playlists have the song. Liked Music (`LM`) is among them.
+- **Seen working, on a playlist made for it:** `playlist/create` with `videoIds`; `browse/edit_playlist` with `ACTION_ADD_VIDEO` (one, and 50 at once), `ACTION_ADD_PLAYLIST` with an album's id, `ACTION_REMOVE_VIDEO`, `ACTION_MOVE_VIDEO_BEFORE` with a successor, name, description and privacy (`UNLISTED`, `PRIVATE`), several in one request; `playlist/delete`. Bodies in `ytm/YtmClient.kt`.
+- **Duplicates:** an add without `dedupeOption` whose songs are there already does not succeed; with `DEDUPE_OPTION_SKIP` it goes in again.
+- **Own playlist:** the header is `musicEditablePlaylistDetailHeaderRenderer`, with the privacy in it.
+- **Old answers:** right after an edit the library list still had the old name and count; about half a minute later it was right. The app asks again after 1, 5 and 15 s.
+- **Not tried:** `sourcePlaylistId`, an empty new playlist, `PUBLIC`, a move to the very end.
 
 ## 3. MusicBrainz artist search (probed 2026‑11‑22, anonymous, from the PC; no phone)
 

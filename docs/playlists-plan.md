@@ -21,6 +21,8 @@ Everything marked memory needs one run on a real account, on a playlist made for
 - If the list of playlists cannot be read from `get_add_to_playlist`, it falls back to the library's playlists that offer no Save (your own do not).
 - Edit and Delete appear only when the page has the editable header, never by guessing.
 
+**Update, same day:** all of it was run signed in and works, except that `containsSelectedVideos` is not sent. Details in `api-notes.md`, "Playlist editing".
+
 ## What is built
 
 1. **Save to playlist** in the menu of a song, album and playlist, in Now Playing's ⋮, and for the whole queue from the queue sheet. A sheet with New playlist first, then your playlists. If a playlist may already have the song, it asks before adding it again.
