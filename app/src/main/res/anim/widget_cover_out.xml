@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stays while the new cover fades in over it. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="450"
+    android:fromAlpha="1"
+    android:toAlpha="1" />

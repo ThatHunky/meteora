@@ -14,34 +14,24 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
+        <FrameLayout
             android:id="@+id/widget_cover"
             style="@style/WidgetCover"
             android:layout_width="64dp"
-            android:layout_height="64dp" />
+            android:layout_height="64dp">
 
-        <LinearLayout
+            <include layout="@layout/widget_cover_flip" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/widget_song"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_weight="1">
 
-            <TextView
-                android:id="@+id/widget_title"
-                style="@style/WidgetTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:maxLines="2"
-                android:text="@string/widget_sample_title" />
-
-            <TextView
-                android:id="@+id/widget_artist"
-                style="@style/WidgetSoft"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/widget_sample_artist" />
-        </LinearLayout>
+            <include layout="@layout/widget_song_flip" />
+        </FrameLayout>
     </LinearLayout>
 
     <FrameLayout

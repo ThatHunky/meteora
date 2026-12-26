@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turns from one view to the next. Replaced whole afterwards: emptying a flipper sets its animations off again. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_cover_flip"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:inAnimation="@anim/widget_cover_in"
+    android:outAnimation="@anim/widget_cover_out">
+
+    <include layout="@layout/widget_cover_image" />
+</ViewFlipper>

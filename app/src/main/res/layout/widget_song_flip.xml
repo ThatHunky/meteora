@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turns from one view to the next. Replaced whole afterwards: emptying a flipper sets its animations off again. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_song_flip"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:inAnimation="@anim/widget_words_in"
+    android:outAnimation="@anim/widget_words_out">
+
+    <include layout="@layout/widget_song" />
+</ViewFlipper>

@@ -8,11 +8,14 @@
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
-    <ImageView
+    <FrameLayout
         android:id="@+id/widget_cover"
         style="@style/WidgetCover"
         android:layout_width="48dp"
-        android:layout_height="48dp" />
+        android:layout_height="48dp">
+
+        <include layout="@layout/widget_cover_flip" />
+    </FrameLayout>
 
     <FrameLayout
         android:layout_width="0dp"

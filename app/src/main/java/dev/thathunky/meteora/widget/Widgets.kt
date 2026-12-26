@@ -1,5 +1,6 @@
 package dev.thathunky.meteora.widget
 
+import android.animation.ValueAnimator
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -32,17 +33,20 @@ import dev.thathunky.meteora.R
 import dev.thathunky.meteora.data.LaunchRequests
 import dev.thathunky.meteora.data.PairedPcStore
 import dev.thathunky.meteora.data.PlaybackRouter
+import dev.thathunky.meteora.di.AppScope
 import dev.thathunky.meteora.domain.LikeStatus
 import dev.thathunky.meteora.domain.currentLine
 import dev.thathunky.meteora.domain.withArtSize
 import dev.thathunky.meteora.lyrics.LyricsRepository
 import dev.thathunky.meteora.playback.PlayTile
 import dev.thathunky.meteora.playback.PlayerWidget
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -71,6 +75,7 @@ class Widgets @Inject constructor(
     private val pcs: PairedPcStore,
     private val starts: QuickStartStore,
     private val lyrics: LyricsRepository,
+    @AppScope private val scope: CoroutineScope,
 ) {
     private val manager: AppWidgetManager get() = AppWidgetManager.getInstance(context)
     private val covers = object : LruCache<String, Bitmap>(COVERS_BYTES) {
@@ -157,11 +162,11 @@ class Widgets @Inject constructor(
     @Volatile private var drawnAtMs = 0L
 
     /** False: no such widget is on a home screen. */
-    private fun putPlayer(p: PlayerShown): Boolean = put(PlayerWidget::class) {
+    private fun putPlayer(p: PlayerShown): Boolean = put(PlayerWidget::class, p.now) { now, _ ->
         drawnAtMs = SystemClock.elapsedRealtime()
         drawnSec = router.state.value?.progressAt(drawnAtMs) ?: 0.0
         fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
-            now(p.now)
+            now(now, titleLines = if (layout == R.layout.widget_player_full) 2 else 1)
             extras(p)
         }
         // The launcher takes the largest that fits. Sizes in dp.
@@ -215,9 +220,9 @@ class Widgets @Inject constructor(
         if (loadMissing(u.songs.mapNotNull { it.artwork }, ROW_PX) || now) putUpNext(UpNextShown.of(router.state.value))
     }
 
-    private fun putUpNext(u: UpNextShown): Boolean = put(UpNextWidget::class) {
+    private fun putUpNext(u: UpNextShown): Boolean = put(UpNextWidget::class, u.now) { now, _ ->
         RemoteViews(context.packageName, R.layout.widget_up_next).apply {
-            now(u.now)
+            now(now)
             val rows = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
             u.songs.forEach { song ->
                 rows.addItem(
@@ -292,25 +297,36 @@ class Widgets @Inject constructor(
         }
     }
 
-    private fun putLyrics(now: NowShown, words: Words): Boolean = put(LyricsWidget::class) {
-        /** [around]: how many lines beside the one being sung have room. */
+    /** What the lyrics widget had last: another line slides in, the same ones stay as they are. */
+    private var drawnWords: Words? = null
+    private var linesTurn = Turn()
+
+    private fun putLyrics(now: NowShown, words: Words): Boolean = put(LyricsWidget::class, now) { song, tidy ->
+        val turn = linesTurn.next(changed = drawnWords != null && drawnWords != words, tidy)
+        drawnWords = words
+        linesTurn = turn
         fun views(around: Int) = RemoteViews(context.packageName, R.layout.widget_lyrics).apply {
-            now(now)
-            val lines = (words as? Words.Lines)?.shown
-            fun line(id: Int, text: String?, room: Boolean) {
-                setTextViewText(id, text.orEmpty())
-                setViewVisibility(id, if (room && text != null) View.VISIBLE else View.GONE)
-            }
-            line(R.id.widget_lyrics_before, lines?.before, around >= 2)
-            line(R.id.widget_lyrics_line, lines?.line ?: (words as? Words.Note)?.text?.let(context::getString).orEmpty(), true)
-            line(R.id.widget_lyrics_after, lines?.after?.getOrNull(0), around >= 1)
-            line(R.id.widget_lyrics_after2, lines?.after?.getOrNull(1), around >= 3)
-            line(R.id.widget_lyrics_after3, lines?.after?.getOrNull(2), around >= 4)
-            // What the app says is not a line of the song.
-            setTextViewTextSize(R.id.widget_lyrics_line, TypedValue.COMPLEX_UNIT_SP, if (lines != null) 20f else 16f)
-            setColor(R.id.widget_lyrics_line, "setTextColor", if (lines != null) R.color.widget_accent else R.color.widget_text_soft)
+            now(song)
+            turn(R.id.widget_lyrics_lines, R.id.widget_lyrics_flip, R.layout.widget_lyrics_flip, turn, lines(words, around))
         }
         RemoteViews(mapOf(SizeF(170f, 90f) to views(1), SizeF(170f, 190f) to views(2), SizeF(170f, 240f) to views(3), SizeF(170f, 280f) to views(4)))
+    }
+
+    /** [around]: how many lines beside the one being sung have room. */
+    private fun lines(words: Words, around: Int) = RemoteViews(context.packageName, R.layout.widget_lyrics_lines).apply {
+        val lines = (words as? Words.Lines)?.shown
+        fun line(id: Int, text: String?, room: Boolean) {
+            setTextViewText(id, text.orEmpty())
+            setViewVisibility(id, if (room && text != null) View.VISIBLE else View.GONE)
+        }
+        line(R.id.widget_lyrics_before, lines?.before, around >= 2)
+        line(R.id.widget_lyrics_line, lines?.line ?: (words as? Words.Note)?.text?.let(context::getString).orEmpty(), true)
+        line(R.id.widget_lyrics_after, lines?.after?.getOrNull(0), around >= 1)
+        line(R.id.widget_lyrics_after2, lines?.after?.getOrNull(1), around >= 3)
+        line(R.id.widget_lyrics_after3, lines?.after?.getOrNull(2), around >= 4)
+        // What the app says is not a line of the song.
+        setTextViewTextSize(R.id.widget_lyrics_line, TypedValue.COMPLEX_UNIT_SP, if (lines != null) 20f else 16f)
+        setColor(R.id.widget_lyrics_line, "setTextColor", if (lines != null) R.color.widget_accent else R.color.widget_text_soft)
     }
 
     // ---- Quick starts ----
@@ -375,19 +391,98 @@ class Widgets @Inject constructor(
 
     private fun placed(widget: KClass<out AppWidgetProvider>): IntArray = manager.getAppWidgetIds(ComponentName(context, widget.java))
 
-    private fun put(widget: KClass<out AppWidgetProvider>, views: () -> RemoteViews): Boolean {
+    /**
+     * How a drawing treats one of the ViewFlippers. [turns]: it moves on to something new. [held]:
+     * an earlier drawing did, and the one that tidies up after it has not come yet.
+     */
+    private data class Turn(val turns: Boolean = false, val held: Boolean = false) {
+        val open get() = turns || held
+
+        fun next(changed: Boolean, tidy: Boolean) = when {
+            tidy -> Turn()
+            !changed -> Turn(held = open)
+            // One change right after another: show it at once.
+            open || !ValueAnimator.areAnimatorsEnabled() -> Turn()
+            else -> Turn(turns = true)
+        }
+    }
+
+    /** A song as a widget has it, with the picture that is really on it, and where that is from. */
+    private data class Song(val now: NowShown, val cover: Bitmap?, val coverUrl: String?, val coverTurn: Turn, val wordsTurn: Turn)
+
+    private val drawn = HashMap<KClass<out AppWidgetProvider>, Song>()
+    private val redraw = HashMap<KClass<out AppWidgetProvider>, () -> Unit>()
+    private val tidying = HashMap<KClass<out AppWidgetProvider>, Job>()
+
+    @Synchronized
+    private fun put(widget: KClass<out AppWidgetProvider>, now: NowShown, tidy: Boolean = false, views: (Song, tidy: Boolean) -> RemoteViews): Boolean {
         val ids = placed(widget)
-        if (ids.isEmpty()) return false
-        manager.updateAppWidget(ids, views())
+        if (ids.isEmpty()) {
+            drawn.remove(widget)
+            return false
+        }
+        val before = drawn[widget]
+        val url = now.artwork
+        // The old cover stays until the new one is here, rather than a blank between them.
+        val loaded = url?.let { covers[key(it, COVER_PX)] }
+        val waits = loaded == null && url != null && url !in unread && before != null
+        val cover = if (waits) before.cover else loaded
+        val coverUrl = if (waits) before.coverUrl else url.takeIf { loaded != null }
+        val song = Song(
+            now, cover, coverUrl,
+            coverTurn = (before?.coverTurn ?: Turn()).next(before != null && before.coverUrl != coverUrl, tidy),
+            wordsTurn = (before?.wordsTurn ?: Turn()).next(before != null && (before.now.title != now.title || before.now.artist != now.artist), tidy),
+        )
+        manager.updateAppWidget(ids, views(song, tidy))
+        drawn[widget] = song
+        redraw[widget] = { put(widget, now, tidy = true, views) }
+        // Then a whole drawing, for the next turn to start from and for a launcher that starts anew.
+        val open = song.coverTurn.open || song.wordsTurn.open || (widget == LyricsWidget::class && linesTurn.open)
+        if (open && tidying[widget]?.isActive != true) {
+            tidying[widget] = scope.launch {
+                delay(TURN_MS)
+                synchronized(this@Widgets) {
+                    tidying.remove(widget)
+                    redraw[widget]?.invoke()
+                }
+            }
+        }
         return true
     }
 
+    /**
+     * Shows [views] in the ViewFlipper in [frame], which has a single child whenever nothing moves.
+     * A turn adds the new one and goes to it. Counting on which of several is shown does not work:
+     * a launcher that is not in front misses drawings and gets only the last one.
+     */
+    private fun RemoteViews.turn(frame: Int, flipper: Int, layout: Int, turn: Turn, views: RemoteViews) {
+        when {
+            turn.held -> Unit
+            turn.turns -> {
+                addView(flipper, views)
+                setDisplayedChild(flipper, 1)
+            }
+            else -> {
+                removeAllViews(frame)
+                addView(frame, RemoteViews(context.packageName, layout).apply { removeAllViews(flipper); addView(flipper, views) })
+            }
+        }
+    }
+
     /** The cover, the words, and play, next and previous where the layout has them. */
-    private fun RemoteViews.now(n: NowShown) {
-        cover(R.id.widget_cover, n.artwork, COVER_PX)
-        setTextViewText(R.id.widget_title, n.title ?: context.getString(R.string.widget_nothing))
-        setTextViewText(R.id.widget_artist, n.artist)
-        setViewVisibility(R.id.widget_artist, if (n.artist.isEmpty()) View.GONE else View.VISIBLE)
+    private fun RemoteViews.now(song: Song, titleLines: Int = 1) {
+        val n = song.now
+        val picture = RemoteViews(context.packageName, R.layout.widget_cover_image).apply {
+            if (song.cover != null) setImageViewBitmap(R.id.widget_cover_image, song.cover) else setImageViewResource(R.id.widget_cover_image, R.drawable.widget_no_cover)
+        }
+        val words = RemoteViews(context.packageName, R.layout.widget_song).apply {
+            setTextViewText(R.id.widget_title, n.title ?: context.getString(R.string.widget_nothing))
+            setInt(R.id.widget_title, "setMaxLines", titleLines)
+            setTextViewText(R.id.widget_artist, n.artist)
+            setViewVisibility(R.id.widget_artist, if (n.artist.isEmpty()) View.GONE else View.VISIBLE)
+        }
+        turn(R.id.widget_cover, R.id.widget_cover_flip, R.layout.widget_cover_flip, song.coverTurn, picture)
+        turn(R.id.widget_song, R.id.widget_song_flip, R.layout.widget_song_flip, song.wordsTurn, words)
         setImageViewResource(R.id.widget_toggle, if (n.playing) R.drawable.ic_pause else R.drawable.ic_play)
         setContentDescription(R.id.widget_toggle, context.getString(if (n.playing) R.string.action_pause else R.string.action_play))
         // Nothing to go on with: open the app instead.
@@ -414,7 +509,10 @@ class Widgets @Inject constructor(
 
     private fun key(url: String, px: Int) = "$px $url"
 
-    /** True when a cover that was missing is there now. */
+    /** Pictures that did not load: nothing is waited for there. */
+    private val unread: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** True when there is something to draw again for: a picture was missing. */
     private suspend fun loadMissing(urls: List<String>, px: Int): Boolean {
         val missing = urls.distinct().filter { covers[key(it, px)] == null }
         if (missing.isEmpty()) return false
@@ -428,7 +526,9 @@ class Widgets @Inject constructor(
                 }
             }
         }
-        return missing.any { covers[key(it, px)] != null }
+        missing.forEach { if (covers[key(it, px)] == null) unread += it else unread -= it }
+        // Also when none came: the widget still has the cover from before.
+        return true
     }
 
     private companion object {
@@ -437,5 +537,7 @@ class Widgets @Inject constructor(
         const val ROW_PX = 120
         const val TILE_PX = 240
         const val BAR_EVERY_MS = 5_000L
+        /** A little longer than the longest animation in res/anim/widget_*. */
+        const val TURN_MS = 600L
     }
 }
