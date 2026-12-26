@@ -1,0 +1,33 @@
+# /etc/systemd/system/meteora-reports.service
+[Unit]
+Description=Meteora's opt-in crash and usage reports
+After=network.target
+
+[Service]
+User=thathunky
+WorkingDirectory=/home/thathunky/opt/meteora-reports
+Environment=PORT=8799 DB=/home/thathunky/opt/meteora-reports/data/reports.db PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=+/usr/bin/install -d -m 700 -o thathunky -g thathunky /home/thathunky/opt/meteora-reports/data
+ExecStart=/usr/bin/python3 reports.py serve
+Restart=on-failure
+RestartSec=5
+MemoryMax=150M
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+# Of the whole home folder it sees its own code, and may write only the data.
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/thathunky/opt/meteora-reports
+BindPaths=/home/thathunky/opt/meteora-reports/data
+# The user is in the docker group, which amounts to root.
+InaccessiblePaths=-/run/docker.sock -/run/containerd
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

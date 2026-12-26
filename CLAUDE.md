@@ -43,6 +43,8 @@ When two pieces of work would touch the same files, give each implementing agent
 
 Stream timing shows in logcat under the tags `InnerTubeStreams` (resolve time, tier, itag, bitrate) and `LocalEngine` (queue load time, "playing N ms after the tap").
 
+Opt-in crash and usage reports (`docs/reports-plan.md`): `scripts\reports.ps1` prints what came in. The receiver is `server/reports` (`python -m unittest` in that folder). `-PreportUrl=http://127.0.0.1:8799/v1/report` with `adb reverse tcp:8799 tcp:8799` sends a debug build's reports to one on this PC.
+
 ## Toolchain
 
 Deliberately bleeding edge (PLAN.md Q3): AGP 9.5, Kotlin 2.4, Compose BOM alpha, material3 1.6.0‑alpha01 (Expressive), Navigation 3, Media3 1.12 beta, compileSdk 37.2, JDK 25 toolchain. Do not trust memory for these APIs: check how the repo already uses one, or compile. Experimental opt-ins are set once in `app/build.gradle.kts`, not per file.
@@ -70,6 +72,8 @@ One player UI drives two playback targets. Everything goes through `data/Playbac
 - **Cleartext HTTP** is allowed app-wide for the companion server only; `companion/HostPolicy` restricts it to private, link-local and tailnet hosts. YouTube clients are built with TLS-only connection specs.
 
 - **Launcher entries:** `.MainActivity` and `.DarkIcon` are activity-aliases (the app icon choice); the real activity is `MeteoraActivity`. Do not rename the aliases: people's home-screen icons point at them. Code opens `MeteoraActivity`, never an alias, as one of them is always off.
+
+- **Reports never take text.** A usage counter is a `report/Metric` or a number, and crash reports leave exception messages out, because those can hold video ids, titles and addresses. New counters go into the enum; do not add a call that takes a string.
 
 ## Text and strings
 

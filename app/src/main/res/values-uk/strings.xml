@@ -603,4 +603,17 @@
     <string name="pc_kind_pear">pear-desktop (YouTube Music від th-ch)</string>
     <string name="pair_allow_title">Натисніть «Allow» на комп’ютері</string>
     <string name="pair_allow_body">YouTube Music на %1$s питає, чи впустити цей телефон. Запит може бути за іншими вікнами й чекає дві хвилини.</string>
+    <string name="reports_title">Допоможіть покращити Meteora</string>
+    <string name="reports_crashes">Звіти про збої</string>
+    <string name="reports_crashes_note">Коли Meteora падає чи не відповідає: вид помилки та рядки коду.</string>
+    <string name="reports_usage">Лічильники використання</string>
+    <string name="reports_usage_note">Раз на день: як часто вмикалася кожна функція, як швидко починалися пісні та що не спрацювало.</string>
+    <string name="reports_never">Разом із ними надсилаються версії застосунку й Android, модель телефона та мова. Ніколи: ваші пісні, пошук, плейлисти, акаунт чи ПК.</string>
+    <string name="reports_show">Показати сьогоднішній звіт</string>
+    <string name="reports_show_title">Сьогодні на цю мить</string>
+    <string name="reports_ask_title">Допомогти покращити Meteora?</string>
+    <string name="reports_ask_body">Meteora може надсилати звіти про збої, а раз на день — як часто вмикалася кожна функція, як швидко починалися пісні та що не спрацювало.</string>
+    <string name="reports_ask_where">Вони йдуть на власний сервер розробника й видаляються через 180 днів. Змінити це можна в «Налаштування» → «Про застосунок».</string>
+    <string name="reports_ask_yes">Надсилати</string>
+    <string name="reports_ask_no">Ні, дякую</string>
 </resources>

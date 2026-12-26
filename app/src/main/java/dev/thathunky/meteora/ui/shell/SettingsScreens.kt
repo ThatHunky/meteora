@@ -221,6 +221,7 @@ fun AboutSettingsScreen(onBack: () -> Unit, bottomPadding: Dp) =
     SettingsPage(R.string.settings_about, onBack, bottomPadding) {
         StatusBlock(stringResource(R.string.app_name),stringResource(R.string.settings_version, BuildConfig.VERSION_NAME))
         dev.thathunky.meteora.ui.update.UpdateSettingsSection()
+        dev.thathunky.meteora.ui.report.ReportSettingsSection()
         Text(
             stringResource(R.string.disclaimer),
             style = MaterialTheme.typography.bodySmall,

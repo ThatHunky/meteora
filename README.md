@@ -26,6 +26,14 @@ English and Ukrainian.
 - arm64 phones, Android 12 or newer.
 - It's an early build of a hobby app. Something will break. Tell me when it does.
 
+## Crash and usage reports
+
+Off unless you turn them on. The app asks once, and the switches are in Settings → About.
+
+If you do, it sends crash reports (the type of error and the code lines) and, once a day, how often each feature was used, how fast songs started and what failed. With them go the app and Android version, phone model and language. Never your songs, searches, playlists, account or PC, and there is no number that identifies you or your phone. "See today's report" in the app shows exactly what is counted.
+
+Reports go to my own server, which doesn't store your IP address and deletes reports after 180 days. Cloudflare sits in front of it and sees the address, as with any website behind it. The server's code is in [server/reports](server/reports).
+
 ## Build
 
 You need the Android SDK (compileSdk 37.2), JDK 25, the NDK and Rust with the `aarch64-linux-android` target. A small part of the app is written in Rust and Gradle builds it for you.

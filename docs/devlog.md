@@ -880,3 +880,13 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **The widget's empty cover** used the icon's front layer, whose black waves would be lost on a dark widget. It has its own drawable with waves that follow light and dark.
 - **Similar icons:** a play button between sound waves is common in stock icon sets. No app with this icon turned up in a few image and Google Play searches. That is not a trademark check.
 - **Checked:** 428 tests; on the OP7T, updated over the old build, Dark and back to Light, one entry in the app drawer each time, Dark kept over an update, a song played on through the switch, shortcut icons, the Library shortcut. **Not checked:** an icon placed on a home screen, the widget, themed icons, other launchers, Android 12.
+
+### Crash and usage reports, opt-in (2026-12-26)
+
+- **The owner's choices:** opt-in, sent to the owner's own VPS, daily counts plus performance. Plan: `docs/reports-plan.md`.
+- **Two switches in Settings → About,** both off. The app asks once, on the third opening. Before a yes, only the number of openings is kept, on the phone.
+- **What keeps songs out is the code, not care:** counters are an enum, crash reports have no error messages, and there is no install number.
+- **The receiver** (`server/reports`) is Python's standard library and SQLite. It is **not deployed**, and its address has no DNS record yet, so nothing is sent anywhere until both are done.
+- **Found on the way:** crashes were first grouped by their opening lines, but Android wraps unrelated errors in the same outer `RuntimeException`. They are grouped by the innermost cause now.
+- **Checked on the OP7T** against a receiver on the PC: nothing written before the answer; the report on screen equals the file; a forced crash and a finished day arrived; two equal crashes made one group; switching off wiped the counts, and a crash after that left nothing. In the shrunk release build: the switches, a crash, and a failed send that was kept for later. A renamed line from that build was translated back with its map. 438 app tests and 8 receiver tests.
+- **Not checked:** the real server, the send after midnight, "not responding" and native crash reports on a phone, `scripts/reports.ps1` and the map step in `scripts/release.ps1`, the Ukrainian texts on screen.

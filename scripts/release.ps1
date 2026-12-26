@@ -109,6 +109,9 @@ if ($last) {
 if (-not (Test-Path 'keystore.properties')) { Stop-Release 'keystore.properties is missing: the build would be signed with the debug key.' }
 .\gradlew.bat :app:assembleRelease :app:testDebugUnitTest --console=plain -q
 if ($LASTEXITCODE -ne 0) { Stop-Release 'the build or the tests failed.' }
+# Turns this build's crash reports back into names (scripts/reports.ps1). Lost with the next build, so kept.
+New-Item -ItemType Directory -Force mappings | Out-Null
+Compress-Archive app/build/outputs/mapping/release/mapping.txt "mappings/$($current.Code).zip" -Force
 $built = 'app/build/outputs/apk/release/app-release.apk'
 if (-not (Test-Path $built)) { Stop-Release "no APK at $built." }
 New-Item -ItemType Directory -Force build/release | Out-Null

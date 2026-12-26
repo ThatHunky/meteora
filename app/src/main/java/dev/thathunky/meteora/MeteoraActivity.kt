@@ -44,6 +44,7 @@ class MeteoraActivity : AppCompatActivity() {
 
     @Inject lateinit var router: PlaybackRouter
     @Inject lateinit var launches: dev.thathunky.meteora.data.LaunchRequests
+    @Inject lateinit var reports: dev.thathunky.meteora.report.Reports
 
     private var controller: ListenableFuture<MediaController>? = null
     private val notificationPermission =
@@ -94,6 +95,7 @@ class MeteoraActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        reports.opened()
         // Binding a controller starts the session service; it stays foreground while the PC plays.
         controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, MeteoraSessionService::class.java)))
             .buildAsync()

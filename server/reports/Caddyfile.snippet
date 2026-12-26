@@ -1,0 +1,18 @@
+# Meteora's opt-in reports. No access log on purpose: it would keep addresses.
+meteora.dobrovolskyi.com.ua {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+	}
+	handle /v1/report {
+		request_body {
+			max_size 32KB
+		}
+		reverse_proxy 127.0.0.1:8799 {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

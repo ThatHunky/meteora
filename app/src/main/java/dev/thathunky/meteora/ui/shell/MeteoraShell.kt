@@ -68,6 +68,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.thathunky.meteora.R
+import dev.thathunky.meteora.report.Metric
 import dev.thathunky.meteora.ui.components.MeteoraNavBar
 import dev.thathunky.meteora.ui.components.NavItem
 import dev.thathunky.meteora.ui.theme.LocalLook
@@ -105,6 +106,23 @@ import kotlinx.coroutines.delay
 
 /** The account's listening history. */
 private const val HISTORY = "FEmusic_history"
+
+/** The screen's kind for the usage counts, never which album or playlist. */
+internal fun Route.metric(): Metric = when (this) {
+    HomeRoute -> Metric.ScreenHome
+    SearchRoute -> Metric.ScreenSearch
+    LibraryRoute -> Metric.ScreenLibrary
+    DownloadsRoute -> Metric.ScreenDownloads
+    PairingRoute -> Metric.ScreenPairing
+    SignInRoute -> Metric.ScreenSignIn
+    is AlbumRoute -> Metric.ScreenAlbum
+    is PlaylistRoute -> Metric.ScreenPlaylist
+    is ArtistRoute -> Metric.ScreenArtist
+    is EditPlaylistRoute -> Metric.ScreenEditPlaylist
+    is ShelfRoute, is PageRoute, is RelatedRoute -> Metric.ScreenOther
+    SettingsRoute, SettingsAppearanceRoute, SettingsPlaybackRoute, SettingsAccountRoute, SettingsPcRoute, SettingsAboutRoute, SettingsFiltersRoute,
+    is ThemeEditorRoute -> Metric.ScreenSettings
+}
 
 private data class Tab(val route: Route, @StringRes val label: Int, val icon: ImageVector)
 
@@ -165,6 +183,11 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
         }
     }
 
+    val reports = hiltViewModel<dev.thathunky.meteora.ui.report.ReportViewModel>().reports
+    LaunchedEffect(backStack.lastOrNull()) { (backStack.lastOrNull() as? Route)?.let { reports.count(it.metric()) } }
+    LaunchedEffect(playerExpanded) { if (playerExpanded) reports.count(Metric.ScreenPlayer) }
+    if (!inPairing && !playerExpanded) dev.thathunky.meteora.ui.report.ReportQuestion()
+
     val opener = Opener { item ->
         when (item) {
             is MusicItem.Song -> actions.play(item)
@@ -220,6 +243,7 @@ fun MeteoraShell(vm: ShellViewModel = hiltViewModel(), actionsVm: ActionsViewMod
     var libraryTab by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(launch) {
         val place = launch ?: return@LaunchedEffect
+        reports.count(Metric.Shortcut)
         val route = if (place == LaunchRequests.Place.Search) SearchRoute else LibraryRoute
         tabIndex = tabs.indexOfFirst { it.route == route }
         stacks[tabIndex].let { s -> while (s.size > 1) s.removeAt(s.lastIndex) }

@@ -38,6 +38,7 @@ class PlaybackRouter @Inject constructor(
     val pc: PlayerRepository,
     val local: LocalEngine,
     @AppScope private val scope: CoroutineScope,
+    private val reports: dev.thathunky.meteora.report.Reports,
 ) {
     private val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
 
@@ -69,6 +70,7 @@ class PlaybackRouter @Inject constructor(
     fun setTarget(t: PlaybackTarget, handOff: Boolean = true) {
         val from = _target.value
         if (from == t) return
+        reports.count(if (t == PlaybackTarget.Phone) dev.thathunky.meteora.report.Metric.ToPhone else dev.thathunky.meteora.report.Metric.ToPc)
         prefs.edit().putString(KEY_TARGET, t.name).apply()
         val pcState = pc.state.value
         _target.value = t
@@ -116,11 +118,13 @@ class PlaybackRouter @Inject constructor(
     }
 
     fun send(command: Command) {
+        reports.command(command)
         if (isPhone) local.handle(command) else pc.send(command)
     }
 
     /** [first]: the tapped song, if known, so the phone can start it before its queue has loaded. */
     fun play(intent: PlayIntent, shuffle: Boolean = false, first: LocalSong? = null) {
+        reports.count(if (isPhone) dev.thathunky.meteora.report.Metric.PlayPhone else dev.thathunky.meteora.report.Metric.PlayPc)
         if (isPhone) local.play(intent, shuffle, first) else pc.play(intent)
     }
 

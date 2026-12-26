@@ -5,6 +5,9 @@ local.properties
 *.apk
 *.aab
 captures/
+# R8's names for each published build, to read its crash reports
+mappings/
+__pycache__/
 .externalNativeBuild/
 .cxx/
 

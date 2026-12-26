@@ -594,4 +594,17 @@
     <string name="pc_kind_pear">pear-desktop (YouTube Music by th-ch)</string>
     <string name="pair_allow_title">Press “Allow” on the PC</string>
     <string name="pair_allow_body">YouTube Music on %1$s asks whether to let this phone in. The question may be behind other windows and waits two minutes.</string>
+    <string name="reports_title">Help improve Meteora</string>
+    <string name="reports_crashes">Crash reports</string>
+    <string name="reports_crashes_note">When Meteora crashes or stops responding: the kind of error and the code lines.</string>
+    <string name="reports_usage">Usage counts</string>
+    <string name="reports_usage_note">Once a day: how often each feature was used, how fast songs started and what failed.</string>
+    <string name="reports_never">Both also send the app and Android version, phone model and language. Never your songs, searches, playlists, account or PC.</string>
+    <string name="reports_show">See today’s report</string>
+    <string name="reports_show_title">Today so far</string>
+    <string name="reports_ask_title">Help improve Meteora?</string>
+    <string name="reports_ask_body">Meteora can send crash reports, and once a day how often each feature was used, how fast songs started and what failed.</string>
+    <string name="reports_ask_where">They go to the developer’s own server and are deleted after 180 days. You can change this in Settings → About.</string>
+    <string name="reports_ask_yes">Send reports</string>
+    <string name="reports_ask_no">No thanks</string>
 </resources>

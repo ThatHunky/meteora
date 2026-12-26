@@ -31,6 +31,7 @@ class MusicActions @Inject constructor(
     private val downloads: dev.thathunky.meteora.downloads.DownloadManager,
     val library: LibraryActions,
     private val dismissals: dev.thathunky.meteora.filter.Dismissals,
+    private val reports: dev.thathunky.meteora.report.Reports,
 ) {
     private val pc get() = router.pc
 
@@ -47,6 +48,7 @@ class MusicActions @Inject constructor(
 
     /** The Downloads tab: always from the files, online or not. */
     fun playDownloaded(playlistId: String?, videoId: String?) {
+        reports.count(dev.thathunky.meteora.report.Metric.PlayDownloaded)
         val (songs, start) = downloads.localQueue(playlistId, videoId) ?: return
         if (router.isPhone) router.local.setQueue(songs, start, source = playlistId)
         else if (playlistId != null) router.play(PlayIntent.Collection(playlistId, videoId)) else videoId?.let { router.play(PlayIntent.SongRadio(it)) }
@@ -57,6 +59,7 @@ class MusicActions @Inject constructor(
      * which cannot play the phone's files, the song and its radio.
      */
     fun playDownloadedList(videoIds: List<String>, startVideoId: String) {
+        reports.count(dev.thathunky.meteora.report.Metric.PlayDownloaded)
         val songs = downloads.index.songs.value
         val done = videoIds.mapNotNull { id -> songs[id]?.takeIf { it.state == dev.thathunky.meteora.downloads.DownloadState.Done } }
         if (done.isEmpty()) return
@@ -69,6 +72,7 @@ class MusicActions @Inject constructor(
 
     /** The long-press sheet's Download. */
     fun download(item: MusicItem) {
+        reports.count(dev.thathunky.meteora.report.Metric.Download)
         downloads.downloadItem(item)
     }
 
@@ -105,6 +109,7 @@ class MusicActions @Inject constructor(
 
     /** "Play … on Meteora": the best match; with no words, whatever was playing goes on. */
     fun playSearch(query: String) {
+        reports.count(dev.thathunky.meteora.report.Metric.Voice)
         if (query.isBlank()) return router.send(Command.Play)
         scope.launch {
             val r = runCatching { ytm.search(query) }.getOrNull() ?: return@launch
@@ -150,6 +155,7 @@ class MusicActions @Inject constructor(
 
     /** Save an album, playlist or song to the library, or take it out. */
     fun setSaved(item: MusicItem, on: Boolean) {
+        reports.count(dev.thathunky.meteora.report.Metric.Save)
         when (item) {
             is MusicItem.Song -> item.library?.let { library.setInLibrary(item.videoId, it, on) }
             is MusicItem.Playlist -> library.setSaved(item.playlistId, on)
@@ -160,6 +166,7 @@ class MusicActions @Inject constructor(
 
     /** From a song's menu. The player's own heart follows when that song is the one playing. */
     fun setLiked(song: MusicItem.Song, on: Boolean) {
+        reports.count(dev.thathunky.meteora.report.Metric.Like)
         val playing = (if (router.isPhone) router.local.state else pc.state).value?.track?.takeIf { it.videoId == song.videoId }
         if (playing != null && playing.like != LikeStatus.Unknown) {
             // The player would not hear of a like given past it, so it gives this one itself.
@@ -181,6 +188,7 @@ class MusicActions @Inject constructor(
 
     /** Start radio: a song's radio, a collection's (`RDAMPL…`), or the artist's own. */
     fun radio(item: MusicItem) {
+        reports.count(dev.thathunky.meteora.report.Metric.Radio)
         when (item) {
             is MusicItem.Song -> router.play(PlayIntent.SongRadio(item.videoId), first = item.toLocal())
             is MusicItem.Playlist -> router.play(PlayIntent.Collection(collectionRadioId(item.playlistId)))
@@ -191,6 +199,7 @@ class MusicActions @Inject constructor(
 
     /** Start radio from the track that is playing now, without restarting it on the phone. */
     fun radioFromCurrent(videoId: String) {
+        reports.count(dev.thathunky.meteora.report.Metric.Radio)
         if (router.isPhone) router.local.radioAroundCurrent(videoId)
         // Not PlayIntent.SongRadio: on the loaded video that becomes a plain Play. Playlist only, so it is not a no-op.
         else pc.send(Command.ChangeVideo(playlistId = "RDAMVM$videoId"))
@@ -201,6 +210,7 @@ class MusicActions @Inject constructor(
     }
 
     private fun enqueue(item: MusicItem, next: Boolean) {
+        reports.count(dev.thathunky.meteora.report.Metric.QueueAdd)
         if (router.isPhone) {
             when (item) {
                 is MusicItem.Song -> router.local.insert(listOf(item.toLocal()), next)

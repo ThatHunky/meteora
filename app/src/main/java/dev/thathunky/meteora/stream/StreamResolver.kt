@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.thathunky.meteora.di.AppScope
+import dev.thathunky.meteora.report.Metric
 import dev.thathunky.meteora.ytm.YtmAuthProvider
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -34,6 +35,7 @@ class StreamResolver @Inject constructor(
     val quality: StreamQualityStore,
     private val auth: YtmAuthProvider,
     solver: JsSolver,
+    private val reports: dev.thathunky.meteora.report.Reports,
 ) {
     private val youtube = okHttp.newBuilder()
         .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
@@ -84,7 +86,7 @@ class StreamResolver @Inject constructor(
         val lookup = inFlight.computeIfAbsent(key(videoId, quality)) { k ->
             scope.async(start = CoroutineStart.LAZY) {
                 try {
-                    lookup(videoId, quality).also { cache[k] = it }
+                    counted { lookup(videoId, quality) }.also { cache[k] = it }
                 } finally {
                     inFlight.remove(k)
                 }
@@ -160,6 +162,24 @@ class StreamResolver @Inject constructor(
         return innerTube.resolve(videoId, quality, container = AAC)
     }
 
+    /** Which way a stream was found, for the usage counts. */
+    private suspend fun counted(find: suspend () -> AudioStream): AudioStream = try {
+        find().also {
+            reports.count(
+                when (it.source) {
+                    WebMusicStreams.SOURCE -> Metric.StreamWeb
+                    "yt-dlp" -> Metric.StreamYtdlp
+                    else -> Metric.StreamDirect
+                },
+            )
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        reports.count(if (e is IOException) Metric.StreamOffline else Metric.StreamFailed)
+        throw e
+    }
+
     private suspend fun lookup(videoId: String, quality: StreamQuality): AudioStream {
         // Only High gains from the web path; Low and Normal stay on the anonymous, faster one.
         if (quality == StreamQuality.High && videoId !in avoidWebMusic && webMusic.usable && signedIn()) {
@@ -171,6 +191,7 @@ class StreamResolver @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 // Most likely the solver no longer handles YouTube's player; Normal quality keeps playing.
+                reports.count(Metric.StreamWebFailed)
                 Log.w(TAG, "web music failed for $videoId, falling back to visionOS: ${e.message}")
             }
         }
@@ -190,6 +211,7 @@ class StreamResolver @Inject constructor(
             if (quality != StreamQuality.High && webMusic.usable && signedIn()) runCatching { webMusic.resolve(videoId, quality) }
                 .onSuccess { return it }
                 .onFailure { if (it is CancellationException) throw it }
+            reports.count(Metric.StreamDirectFailed)
             Log.w(TAG, "InnerTube failed for $videoId, falling back to yt-dlp: ${e.message}")
             try {
                 ytDlp.resolve(videoId, quality)

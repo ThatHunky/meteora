@@ -149,6 +149,7 @@ class LocalEngine @Inject constructor(
     private val reporter: PlayReporter,
     private val resume: ResumeStore,
     private val library: dev.thathunky.meteora.data.LibraryActions,
+    private val reports: dev.thathunky.meteora.report.Reports,
 ) {
     private val _state = MutableStateFlow<PlaybackState?>(null)
     val state: StateFlow<PlaybackState?> = _state.asStateFlow()
@@ -439,6 +440,7 @@ class LocalEngine @Inject constructor(
         if (videoMode == on) return@launch
         videoMode = on
         Log.i(TAG, "video mode ${if (on) "on" else "off"}")
+        if (on) reports.count(dev.thathunky.meteora.report.Metric.VideoOn)
         _player?.let { syncVideoModes(it) }
         publish()
     }
@@ -580,7 +582,9 @@ class LocalEngine @Inject constructor(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying && tappedAt != 0L) {
-                Log.i(TAG, "playing ${SystemClock.elapsedRealtime() - tappedAt} ms after the tap")
+                val took = SystemClock.elapsedRealtime() - tappedAt
+                Log.i(TAG, "playing $took ms after the tap")
+                reports.count(dev.thathunky.meteora.report.Metric.startedAfter(took))
                 tappedAt = 0
             }
             ticker?.cancel()
@@ -599,6 +603,13 @@ class LocalEngine @Inject constructor(
             val p = _player ?: return
             val id = p.currentMediaItem?.mediaId
             Log.w(TAG, "playback error on $id: ${error.errorCodeName}", error)
+            when {
+                isWifiOnly(error) -> Unit
+                isNetworkError(error) -> reports.count(dev.thathunky.meteora.report.Metric.PlaybackOffline)
+                isVideoUnavailable(error) -> reports.count(dev.thathunky.meteora.report.Metric.PlaybackNoPicture)
+                isRefused(error) -> reports.count(dev.thathunky.meteora.report.Metric.PlaybackRefused)
+                else -> reports.playbackError(error.errorCode)
+            }
             when {
                 // The owner's own rule, not a fault: say so and stay on the track.
                 isWifiOnly(error) -> {
@@ -631,6 +642,7 @@ class LocalEngine @Inject constructor(
                 else -> {
                     _errors.tryEmit(error)
                     if (p.hasNextMediaItem() && ++failedInARow < MAX_FAILED_IN_A_ROW) {
+                        reports.count(dev.thathunky.meteora.report.Metric.PlaybackSkipped)
                         skippedBroken = id
                         p.seekToNextMediaItem()
                         p.prepare()

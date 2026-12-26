@@ -22,6 +22,8 @@ android {
         versionCode = 3
         // Must stay valid semver: YTMDesktop validates appVersion at pairing. The release tag is v + this.
         versionName = "0.1.0-alpha.3"
+        // Where opt-in reports go. -PreportUrl=http://127.0.0.1:8799/v1/report sends a debug build's to a local server/reports.
+        buildConfigField("String", "REPORT_URL", "\"${providers.gradleProperty("reportUrl").getOrElse("https://meteora.dobrovolskyi.com.ua/v1/report")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The bundled Python is ~15 MB per ABI; the OP7T and current phones are arm64.
         ndk { abiFilters += "arm64-v8a" }
