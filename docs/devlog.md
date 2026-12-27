@@ -983,3 +983,10 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **Found while checking:** a paused time counted on until the launcher drew it (03:22 for 03:10). It is plain text now while paused. This may be where the Pixel's 09:00 came from.
 - **Checked on the OP7T** (Android 15) against the stand-in: a PC that does not answer leaves the phone as the target; the jump goes to the song's new place; the PC button stays after the process is killed; seeks to 0:30 and 3:10 while paused show; a link shared with the app closed, leaving at once, reaches the PC. 456 tests.
 - **Not checked on a phone:** the "could not start" cases, music going on when the PC is off (nothing was playing), the lyrics retry and cover, the chooser's new section, an album tile offline. That Android held up touches during a share was read about, not seen.
+
+### Alpha 6 published (2026-12-27)
+
+- **`v0.1.0-alpha.6`**, code 6: the four widgets, the sharing fixes and the review's fixes. Its name map is kept in `mappings/6.zip` on the PC only (git-ignored).
+- **Checked:** 456 tests; the file downloaded from GitHub has the checksum of the built one and installs over it. The shrunk build on the OP7T: a Quick starts tile plays, the player and lyrics widgets follow a change of song, no crash, and the app's own update check says it is the latest.
+- **Not checked:** an update from the published alpha 5 through the app, and alpha 6 on the Pixel.
+- **Alpha 5's notes corrected:** they said a mute key could crash the app, but Android does not pass that key on while a PC is the target.
