@@ -78,6 +78,20 @@ fun untilNextLineMs(lines: List<LyricLine>, at: Int, positionMs: Long, speed: Fl
     return ((next - positionMs) / speed.coerceAtLeast(0.1f)).toLong().coerceIn(50, 1_000)
 }
 
+/** Where a player that is not playing stands, in seconds: it moves only when somebody seeks. Null while it plays. */
+fun standsAt(s: PlaybackState?): Int? = s?.takeIf { !it.isPlaying }?.progressSec?.toInt()
+
+/**
+ * Whether [now] plays something that was started since [before], which was seen at [beforeMs]:
+ * another song or queue, or the same song from another place. [before] is null when nothing played.
+ */
+fun startedAnew(before: PlaybackState?, beforeMs: Long, now: PlaybackState?, nowMs: Long): Boolean = when {
+    now?.isPlaying != true -> false
+    before == null || before.track?.videoId != now.track?.videoId -> true
+    before.queue.map { it.videoId } != now.queue.map { it.videoId } -> true
+    else -> seeked(before.progressAt(beforeMs), beforeMs, now.progressAt(nowMs), nowMs, before.speed)
+}
+
 /** How far a progress bar of 1000 steps is. */
 fun progressOf1000(positionSec: Double, lengthSec: Int): Int =
     if (lengthSec <= 0) 0 else (positionSec / lengthSec * 1000).toInt().coerceIn(0, 1000)

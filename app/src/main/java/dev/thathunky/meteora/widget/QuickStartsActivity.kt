@@ -114,9 +114,11 @@ class QuickStartsViewModel @AssistedInject constructor(
         data object Loading : Library
         data object SignedOut : Library
         data object Unread : Library
-        data class Ready(val playlists: List<MusicItem>, val albums: List<MusicItem>, val artists: List<MusicItem>) : Library
+        data class Ready(val playlists: List<QuickStart>, val albums: List<QuickStart>, val artists: List<QuickStart>) : Library
     }
 
+    /** What the widget held when this was opened: it can be taken out here, wherever it has gone since. */
+    val held: List<QuickStart> = store.of(widgetId) - QuickStart.fixed.toSet()
     private val _chosen = MutableStateFlow(store.of(widgetId))
     val chosen: StateFlow<List<QuickStart>> = _chosen.asStateFlow()
     private val _library = MutableStateFlow<Library>(Library.Loading)
@@ -143,11 +145,13 @@ class QuickStartsViewModel @AssistedInject constructor(
         if (listOf(playlists, albums, artists).all { it.isFailure }) return Library.Unread
         return Library.Ready(
             // Liked songs has its own row.
-            playlists.getOrDefault(emptyList()).filterIsInstance<MusicItem.Playlist>().filter { !it.isPodcast && it.playlistId != "LM" },
-            albums.getOrDefault(emptyList()).filterIsInstance<MusicItem.Album>(),
-            artists.getOrDefault(emptyList()).filterIsInstance<MusicItem.Artist>(),
+            playlists.getOrDefault(emptyList()).filterIsInstance<MusicItem.Playlist>().filter { !it.isPodcast && it.playlistId != "LM" }.starts(),
+            albums.getOrDefault(emptyList()).filterIsInstance<MusicItem.Album>().starts(),
+            artists.getOrDefault(emptyList()).filterIsInstance<MusicItem.Artist>().starts(),
         )
     }
+
+    private fun List<MusicItem>.starts() = map(QuickStart::of).distinctBy { it.id }
 
     fun toggle(start: QuickStart) = _chosen.update { it.toggled(start) }
 
@@ -179,6 +183,10 @@ private fun QuickStartsScreen(vm: QuickStartsViewModel, onSave: () -> Unit) {
             item { IconRow(QuickStart.liked, stringResource(R.string.library_liked), Icons.Outlined.ThumbUp, chosen, vm::toggle) }
             item { IconRow(QuickStart.downloads, stringResource(R.string.library_downloads), Icons.Outlined.Download, chosen, vm::toggle) }
             item { IconRow(QuickStart.search, stringResource(R.string.nav_search), Icons.Outlined.Search, chosen, vm::toggle) }
+            if (library != QuickStartsViewModel.Library.Loading) {
+                val listed = (library as? QuickStartsViewModel.Library.Ready)?.let { (it.playlists + it.albums + it.artists).map(QuickStart::id) }.orEmpty().toSet()
+                section(R.string.widget_starts_elsewhere, vm.held.filter { it.id !in listed }, ArtKind.Song, chosen, vm::toggle)
+            }
             when (val l = library) {
                 QuickStartsViewModel.Library.Loading -> item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { MLoading() } }
                 QuickStartsViewModel.Library.SignedOut -> item { Note(stringResource(R.string.widget_starts_sign_in)) }
@@ -198,7 +206,7 @@ private fun QuickStartsScreen(vm: QuickStartsViewModel, onSave: () -> Unit) {
     }
 }
 
-private fun LazyListScope.section(title: Int, all: List<MusicItem>, art: ArtKind, chosen: List<QuickStart>, toggle: (QuickStart) -> Unit) {
+private fun LazyListScope.section(title: Int, all: List<QuickStart>, art: ArtKind, chosen: List<QuickStart>, toggle: (QuickStart) -> Unit) {
     if (all.isEmpty()) return
     item {
         Text(
@@ -208,7 +216,7 @@ private fun LazyListScope.section(title: Int, all: List<MusicItem>, art: ArtKind
             modifier = Modifier.padding(horizontal = LocalLook.current.screenPadding).padding(top = 20.dp, bottom = 4.dp),
         )
     }
-    items(all.map(QuickStart::of).distinctBy { it.id }, key = { it.id }) { start ->
+    items(all, key = { it.id }) { start ->
         StartRow(start, start.title, chosen, toggle) { ArtworkFrame(start.cover, art, Modifier.size(LocalLook.current.rowArt)) }
     }
 }

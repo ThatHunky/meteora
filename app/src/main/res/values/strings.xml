@@ -590,6 +590,7 @@
     <string name="widget_starts_hint">Choose up to %1$d. They keep the order you choose them in.</string>
     <string name="widget_starts_sign_in">Sign in to YouTube Music in the app to choose your playlists, albums and artists.</string>
     <string name="widget_starts_unread">Could not load your library</string>
+    <string name="widget_starts_elsewhere">Not in your library now</string>
     <string name="widget_starts_save">Save</string>
     <string name="widget_starts_failed">Could not start it</string>
     <string name="widget_lyrics">Lyrics</string>

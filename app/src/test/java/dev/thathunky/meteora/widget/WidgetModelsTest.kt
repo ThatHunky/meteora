@@ -70,6 +70,30 @@ class WidgetModelsTest {
         assertTrue(seeked(60.0, 0, 5.0, 1_000, 1f))
     }
 
+    @Test fun `a seek is seen while nothing plays, and only then`() {
+        assertEquals(30, standsAt(playing(state = TrackState.Paused, progress = 30.4)))
+        assertEquals(180, standsAt(playing(state = TrackState.Paused, progress = 180.0)))
+        assertNull(standsAt(playing(progress = 30.4)))
+        // The words are being looked for then: waiting for data must not start that over.
+        assertNull(standsAt(playing(state = TrackState.Buffering)))
+        assertNull(standsAt(null))
+    }
+
+    @Test fun `what already played is not what was started`() {
+        val before = playing(progress = 60.0)
+        // Five seconds on, the same song.
+        assertFalse(startedAnew(before, 1_000, before, 6_000))
+        assertFalse(startedAnew(before, 1_000, before.copy(progressSec = 65.0, reportedAtMs = 5_000), 6_000))
+        assertFalse(startedAnew(before, 1_000, before.copy(trackState = TrackState.Paused), 6_000))
+        assertFalse(startedAnew(null, 0, null, 6_000))
+        assertFalse(startedAnew(null, 0, playing(state = TrackState.Paused), 6_000))
+        assertTrue(startedAnew(null, 0, playing(), 6_000))
+        assertTrue(startedAnew(before, 1_000, playing(at = 1), 6_000))
+        assertTrue(startedAnew(before, 1_000, playing(songs = 5), 6_000))
+        // The same list from its beginning.
+        assertTrue(startedAnew(before, 1_000, before.copy(progressSec = 0.0, reportedAtMs = 5_000), 6_000))
+    }
+
     @Test fun `what follows keeps its place in the queue`() {
         assertEquals(listOf(2 to "v2", 3 to "v3"), UpNextShown.of(playing(songs = 4, at = 1)).songs.map { it.index to it.videoId })
         assertTrue(UpNextShown.of(playing(songs = 4, at = 3)).songs.isEmpty())

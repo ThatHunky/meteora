@@ -599,6 +599,7 @@
     <string name="widget_starts_hint">Виберіть до %1$d. Порядок буде той, у якому ви вибирали.</string>
     <string name="widget_starts_sign_in">Увійдіть у YouTube Music у застосунку, щоб вибрати свої плейлисти, альбоми й виконавців.</string>
     <string name="widget_starts_unread">Не вдалося завантажити бібліотеку</string>
+    <string name="widget_starts_elsewhere">Зараз не у вашій бібліотеці</string>
     <string name="widget_starts_save">Зберегти</string>
     <string name="widget_starts_failed">Не вдалося запустити</string>
     <string name="widget_lyrics">Текст пісні</string>

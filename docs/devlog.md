@@ -974,3 +974,12 @@ On the OP7T with the release build, each one undone afterwards. The state was re
 - **Found:** with the PC paused at the end of a song, the widget said 09:00 of 03:21. The PC had reported a time past the end, and the app capped it only while playing. Capped always now, which also covers the player and the media session.
 - **Checked on the Pixel:** the widget says 03:21 of 03:21; cover and title cross over there too, filmed while the app connected to the PC. 454 tests.
 - **Not checked on the Pixel:** lyric lines sliding on, as nothing was playing. Why the PC reported nine minutes was not looked into.
+
+### A review before alpha 6 (2026-12-27)
+
+- **Fixed in the widgets:** moving to a PC that is off stopped the music; Up next could play the wrong song after the PC's queue had changed; a tile that failed said nothing while music played, or when it took long; the PC button became shuffle once Android had ended the app; the lyrics widget kept the last cover until the lyrics came; a seek while paused was not shown; one failed lyrics request lasted the whole song (asked again every 15 s now).
+- **Fixed in the chooser and for downloads:** a chosen tile that has left the library can be taken out again; a downloaded album's tile plays offline.
+- **Fixed in sharing:** its window closes at once and the work goes on without it, so touches are not held up and leaving early no longer drops the link. This replaces the touch-through window of the entry above.
+- **Found while checking:** a paused time counted on until the launcher drew it (03:22 for 03:10). It is plain text now while paused. This may be where the Pixel's 09:00 came from.
+- **Checked on the OP7T** (Android 15) against the stand-in: a PC that does not answer leaves the phone as the target; the jump goes to the song's new place; the PC button stays after the process is killed; seeks to 0:30 and 3:10 while paused show; a link shared with the app closed, leaving at once, reaches the PC. 456 tests.
+- **Not checked on a phone:** the "could not start" cases, music going on when the PC is off (nothing was playing), the lyrics retry and cover, the chooser's new section, an album tile offline. That Android held up touches during a share was read about, not seen.

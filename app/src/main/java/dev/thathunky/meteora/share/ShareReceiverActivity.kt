@@ -2,25 +2,27 @@ package dev.thathunky.meteora.share
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.thathunky.meteora.R
 import dev.thathunky.meteora.data.ConnectionState
 import dev.thathunky.meteora.data.MusicActions
 import dev.thathunky.meteora.data.PlayerRepository
+import dev.thathunky.meteora.di.AppScope
 import dev.thathunky.meteora.domain.PlayIntent
 import dev.thathunky.meteora.ytm.MusicItem
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * "Share → Meteora" from YouTube Music / YouTube (and opening their links): plays the target
- * on the PC without opening the app. Invisible; shows a toast and finishes.
+ * on the PC without opening the app. It finishes at once and the rest goes on without it: Android
+ * takes the touches of whatever is behind another app's window, however invisible that is.
  */
 @AndroidEntryPoint
 @androidx.media3.common.util.UnstableApi
@@ -29,11 +31,11 @@ class ShareReceiverActivity : ComponentActivity() {
     @Inject lateinit var player: PlayerRepository
     @Inject lateinit var actions: MusicActions
     @Inject lateinit var router: dev.thathunky.meteora.data.PlaybackRouter
+    @Inject @AppScope lateinit var scope: CoroutineScope
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Nothing to see here while it waits: what is behind it stays usable.
-        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        finish()
         val text = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             Intent.ACTION_VIEW -> intent.dataString
@@ -42,17 +44,15 @@ class ShareReceiverActivity : ComponentActivity() {
         val target = text?.let(ShareLink::parse)
         if (target == null) {
             toast(R.string.share_unsupported)
-            finish()
             return
         }
         if (router.isPhone) {
             // Phone playback needs the app's session service; open the app instead of playing headless.
             toast(R.string.share_phone_mode)
-            finish()
             return
         }
         player.acquire()
-        lifecycleScope.launch {
+        scope.launch(Dispatchers.Main) {
             try {
                 // Wait briefly for the PC; commands go through the normal throttled path.
                 val connected = withTimeoutOrNull(6_000) {
@@ -74,13 +74,11 @@ class ShareReceiverActivity : ComponentActivity() {
                     kotlinx.coroutines.delay(4_000)
                 }
             } finally {
-                // Also when Home was pressed meanwhile: this activity keeps no history, so it is destroyed then.
                 player.release()
             }
-            finish()
         }
     }
 
     private fun toast(res: Int, vararg args: Any) =
-        Toast.makeText(applicationContext, getString(res, *args), Toast.LENGTH_SHORT).show()
+        Toast.makeText(applicationContext, applicationContext.getString(res, *args), Toast.LENGTH_SHORT).show()
 }

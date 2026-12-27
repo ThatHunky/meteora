@@ -35,6 +35,8 @@ import dev.thathunky.meteora.data.PairedPcStore
 import dev.thathunky.meteora.data.PlaybackRouter
 import dev.thathunky.meteora.di.AppScope
 import dev.thathunky.meteora.domain.LikeStatus
+import dev.thathunky.meteora.domain.Lyrics
+import dev.thathunky.meteora.domain.Track
 import dev.thathunky.meteora.domain.currentLine
 import dev.thathunky.meteora.domain.withArtSize
 import dev.thathunky.meteora.lyrics.LyricsRepository
@@ -91,7 +93,7 @@ class Widgets @Inject constructor(
             router.state.map(NowShown::of).distinctUntilChanged().collect { TileService.requestListeningState(context, ComponentName(context, PlayTile::class.java)) }
         }
         scope.launch {
-            combine(router.state, router.target, pcs.pc) { _, _, pc -> paired = pc != null; player() }.distinctUntilChanged().collectLatest { drawPlayer() }
+            combine(router.state, router.target, pcs.pc) { _, _, pc -> paired = pc != null; player() to standsAt(router.state.value) }.distinctUntilChanged().collectLatest { drawPlayer() }
         }
         scope.launch {
             combine(counting, placings) { on, _ -> on }.collectLatest { if (it) followPosition() }
@@ -100,13 +102,13 @@ class Widgets @Inject constructor(
             router.state.map(UpNextShown::of).distinctUntilChanged().collectLatest { drawUpNext() }
         }
         scope.launch {
-            combine(router.state, counting, placings) { s, on, n -> Sung(NowShown.of(s), s?.track?.videoId, (s?.track?.durationSec ?: 0.0) > 0, on, n) }
+            combine(router.state, counting, placings) { s, on, n -> Sung(NowShown.of(s), s?.track?.videoId, (s?.track?.durationSec ?: 0.0) > 0, standsAt(s), on, n) }
                 .distinctUntilChanged().collectLatest { followLyrics(it.on) }
         }
     }
 
     /** What the words depend on. The length counts because LRCLIB is not asked before it is known. */
-    private data class Sung(val now: NowShown, val videoId: String?, val known: Boolean, val on: Boolean, val placings: Int)
+    private data class Sung(val now: NowShown, val videoId: String?, val known: Boolean, val standsAt: Int?, val on: Boolean, val placings: Int)
 
     /** Counts widgets being placed, so that what ticks looks again whether there is one. */
     private val placings = MutableStateFlow(0)
@@ -127,6 +129,8 @@ class Widgets @Inject constructor(
 
     /** All of them, from the state as it is now. */
     suspend fun drawAll() {
+        // Also in a process that has just been started for a press.
+        paired = pcs.pc.first() != null
         drawPlayer()
         drawUpNext()
         followLyrics(on = false)
@@ -208,6 +212,8 @@ class Widgets @Inject constructor(
         setViewVisibility(R.id.widget_progress_row, if (something && p.lengthSec > 0) View.VISIBLE else View.INVISIBLE)
         setProgressBar(R.id.widget_progress, 1000, progressOf1000(drawnSec, p.lengthSec), false)
         setChronometer(R.id.widget_position, drawnAtMs - (drawnSec * 1000).toLong(), null, p.counting)
+        // A stopped clock takes the moment the launcher gets to this drawing, which can be minutes later: say the time instead.
+        if (!p.counting) setTextViewText(R.id.widget_position, DateUtils.formatElapsedTime(drawnSec.toLong()))
         setTextViewText(R.id.widget_length, DateUtils.formatElapsedTime(p.lengthSec.toLong()))
     }
 
@@ -259,30 +265,47 @@ class Widgets @Inject constructor(
     /** Draws the words, and with [on] goes on doing so line after line. YouTube is asked only here: not without such a widget. */
     private suspend fun followLyrics(on: Boolean) {
         if (placed(LyricsWidget::class).isEmpty()) return
-        val track = router.state.value?.track
-        fun show(words: Words) {
-            lastWords = words
-            putLyrics(NowShown.of(router.state.value), words)
-        }
-        if (track == null) return show(Words.Note(R.string.widget_lyrics_waiting))
-        val found = coroutineScope {
-            // Nothing in the words' place while they are looked for, but not for the blink a kept answer takes.
-            val looking = launch { delay(150); show(Words.Note(null)) }
-            try {
-                Result.success(lyrics.lyrics(track))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Result.failure(e)
-            } finally {
-                looking.cancel()
+        val track = router.state.value?.track ?: return showWords(Words.Note(R.string.widget_lyrics_waiting))
+        coroutineScope {
+            // Beside the words, which can take seconds.
+            launch { if (loadMissing(listOfNotNull(track.artworkUrl), COVER_PX)) showWords() }
+            var found = findLyrics(track, clear = true)
+            // No network for a moment is not the whole song.
+            while (found.isFailure && on) {
+                showWords(Words.Note(R.string.lyrics_error))
+                delay(LYRICS_AGAIN_MS)
+                found = findLyrics(track, clear = false)
             }
+            followLines(track, found, on)
         }
-        if (loadMissing(listOfNotNull(track.artworkUrl), COVER_PX)) putLyrics(NowShown.of(router.state.value), lastWords)
+    }
+
+    /** [words], or those it has with what has changed around them. */
+    @Synchronized
+    private fun showWords(words: Words = lastWords) {
+        lastWords = words
+        putLyrics(NowShown.of(router.state.value), words)
+    }
+
+    /** [clear]: nothing in the words' place while they are looked for, but not for the blink a kept answer takes. */
+    private suspend fun findLyrics(track: Track, clear: Boolean): Result<Lyrics?> = coroutineScope {
+        val looking = launch { if (clear) { delay(150); showWords(Words.Note(null)) } }
+        try {
+            Result.success(lyrics.lyrics(track))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            looking.cancel()
+        }
+    }
+
+    private suspend fun followLines(track: Track, found: Result<Lyrics?>, on: Boolean) {
         val words = found.getOrNull()
         val lines = words?.lines.orEmpty()
         if (words?.synced != true || lines.isEmpty()) {
-            return show(Words.Note(if (found.isFailure) R.string.lyrics_error else if (lines.isEmpty()) R.string.lyrics_none else R.string.widget_lyrics_untimed))
+            return showWords(Words.Note(if (found.isFailure) R.string.lyrics_error else if (lines.isEmpty()) R.string.lyrics_none else R.string.widget_lyrics_untimed))
         }
         var shown = -2
         while (true) {
@@ -290,7 +313,7 @@ class Widgets @Inject constructor(
             if (s.track?.videoId != track.videoId) return
             val at = (s.progressAt(SystemClock.elapsedRealtime()) * 1000).toLong()
             val line = currentLine(lines, at)
-            if (line != shown) show(Words.Lines(LinesShown.of(lines, line)))
+            if (line != shown) showWords(Words.Lines(LinesShown.of(lines, line)))
             shown = line
             if (!on) return
             delay(untilNextLineMs(lines, line, at, s.speed))
@@ -537,6 +560,7 @@ class Widgets @Inject constructor(
         const val ROW_PX = 120
         const val TILE_PX = 240
         const val BAR_EVERY_MS = 5_000L
+        const val LYRICS_AGAIN_MS = 15_000L
         /** A little longer than the longest animation in res/anim/widget_*. */
         const val TURN_MS = 600L
     }

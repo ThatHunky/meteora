@@ -91,7 +91,8 @@ class MusicActions @Inject constructor(
         val offlineKey = when (item) {
             is MusicItem.Song -> null to item.videoId
             is MusicItem.Playlist -> item.playlistId to startVideoId
-            is MusicItem.Album -> item.playlistId to startVideoId
+            // A widget's tile and a car know an album only by its page.
+            is MusicItem.Album -> (item.playlistId ?: downloads.index.collectionFor(null, item.browseId)?.id) to startVideoId
             is MusicItem.Artist -> null to null
         }
         if (offlineKey.second != null || offlineKey.first != null) {

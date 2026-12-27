@@ -8,7 +8,7 @@
     <!-- Share receiver: no UI, just a toast. -->
     <style name="Theme.Meteora.Invisible" parent="android:Theme.Translucent.NoTitleBar">
         <item name="android:windowAnimationStyle">@null</item>
-        <!-- Not windowNoDisplay: Android kills such an activity unless it finishes at once, and this one waits for the PC. -->
+        <!-- Not windowNoDisplay: Android ends the app when such an activity does not finish at once. -->
         <item name="android:backgroundDimEnabled">false</item>
     </style>
 
